@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#171331">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="لوحة البوت">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<script src="./pwa-install.js"></script>
 <title>مركز إدارة المجموعات</title>
 <script src="./bridge.js"></script>
 <link rel="stylesheet" href="./auto-replies.css?v=media-20261215">
@@ -143,6 +150,12 @@ body{background:radial-gradient(ellipse at 5% 0%,rgba(192,141,255,.18),transpare
 .group-description{white-space:pre-wrap}.group-detail-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
 .fld select,.fld input[type=number]{width:100%;background:var(--card2);border:1.5px solid var(--line);border-radius:13px;padding:12px;color:var(--txt);font:inherit}
 @media(min-width:760px){.hdr,.srch,.tabs,.container{padding-left:max(24px,calc((100% - 1000px)/2));padding-right:max(24px,calc((100% - 1000px)/2))}.srch,.tabs{margin-left:0;margin-right:0}.sheet{left:50%;right:auto;width:min(760px,96vw);transform:translate(-50%,105%)}.sheet.open{transform:translate(-50%,0)}}
+.pwa-install-btn{border:1px solid #7665a6;border-radius:13px;background:#352a56;color:#f7efff;padding:10px;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;min-height:42px}
+.pwa-standalone [data-install-app]{display:none!important}
+#pwa-install-help{position:fixed;inset:0;z-index:1000001;display:grid;place-items:center;padding:20px;background:#080713db;color:#f9f5ff;font-family:system-ui;direction:rtl}
+#pwa-install-help>div{max-width:430px;background:#241d3c;border:1px solid #594879;border-radius:18px;padding:24px;line-height:1.8;box-shadow:0 15px 45px #0008}
+#pwa-install-help h2{font-size:19px;margin-bottom:8px}#pwa-install-help p{margin:10px 0}#pwa-install-help .pwa-note{font-size:13px;color:#d6cbe8}
+#pwa-install-help button{border:0;border-radius:10px;background:#c9b4ff;color:#22183a;padding:10px 20px;font-weight:700;cursor:pointer}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 .dash-card{text-align:right;color:var(--txt);cursor:pointer;font:inherit}.dash-card strong,.dash-card small{display:block}.dash-card small{margin-top:8px;opacity:.75}.msg-hero,.msg-links,.msg-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:14px 0}.msg-grid,.msg-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}.msg-panel{background:var(--card,#1c2536);border:1px solid #ffffff22;border-radius:16px;padding:16px;margin:12px 0}.msg-panel h2{font-size:18px}.msg-field,.msg-toggle{display:flex;gap:8px;margin:12px 0}.msg-field{flex-direction:column}.msg-field textarea,.msg-field input,.msg-field select{width:100%;padding:10px;background:#101827;color:#fff;border:1px solid #ffffff33;border-radius:9px}.msg-toggle{justify-content:space-between}.msg-toggle small,.msg-list-item small{display:block;opacity:.7}.msg-list-item{display:flex;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid #ffffff22;overflow-wrap:anywhere}
@@ -152,7 +165,7 @@ body{background:radial-gradient(ellipse at 5% 0%,rgba(192,141,255,.18),transpare
 </head>
 <body>
 <div class="hdr">
-  <div class="brandline"><span class="brandicon">✦</span><div><span class="brandeyebrow">لوحة البوت</span><h1>إدارة واتساب <span class="dot off" id="waDot"></span></h1></div><button class="header-refresh" type="button" onclick="load()" aria-label="تحديث البيانات">↻</button></div>
+  <div class="brandline"><span class="brandicon">✦</span><div><span class="brandeyebrow">لوحة البوت</span><h1>إدارة واتساب <span class="dot off" id="waDot"></span></h1></div><button class="header-refresh" type="button" onclick="load()" aria-label="تحديث البيانات">↻</button><button class="pwa-install-btn" data-install-app type="button">📲 تثبيت</button></div>
   <div class="sub" id="subTitle">جارٍ التحميل…</div>
 </div>
 
