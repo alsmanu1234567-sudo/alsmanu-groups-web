@@ -16,7 +16,7 @@ function harness({saved='',up=true,status=200,valid=true}={}){
  const window={fetch,EventSource:null,location:{reload(){}},setInterval:(f)=>{state.interval=f;return 1}};
  const context={window,document,localStorage,sessionStorage,URL,Date,AbortSignal,location:window.location,setInterval:window.setInterval,setTimeout:fn=>{state.timers.push(fn);return state.timers.length},clearTimeout(){},console};
  vm.runInNewContext(source,context);
- return {nodes,state,localStorage};
+ return {nodes,state,localStorage,window};
 }
 test('discovery and transient failures show a temporary non-blocking notice',async()=>{
  const h=harness({saved:'a'.repeat(64),up:false});await tick();await tick();
@@ -31,4 +31,10 @@ test('discovery and transient failures show a temporary non-blocking notice',asy
 });
 test('password dialog appears when an available bot has no device token',async()=>{
  const h=harness();await tick();await tick();assert.equal(h.nodes['bot-connect-dialog'].style.display,'grid');assert.equal(h.nodes['bot-connect-toast'].hidden,true);
+});
+
+test('XHR media upload waits for discovery and never sends to Pages when no bot is known',async()=>{
+ const h=harness({up:false});await tick();await tick();
+ await assert.rejects(()=>h.window.BOT_RESOLVE_API_URL('/api/replies/upload'),/رابط البوت/);
+ h.state.up=true;assert.equal(await h.window.BOT_RESOLVE_API_URL('/api/replies/upload'),'https://mock.trycloudflare.com/api/replies/upload');
 });

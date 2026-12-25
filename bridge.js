@@ -24,10 +24,17 @@
   function ensureDiscovery(){return discovery ||= discover().finally(()=>{discovery=null;});}
   function apiUrl(value){const text=String(value||'');return text.startsWith('/api/') ? (origin()?origin()+text:'#') : text;}
   window.BOT_API_URL=apiUrl;
+  // XHR uploads need the same asynchronous discovery that fetch already has.
+  window.BOT_RESOLVE_API_URL=async value=>{
+    const text=String(value||'');if(!text.startsWith('/api/'))return text;
+    const base=origin()||await ensureDiscovery();
+    if(!base)throw Error('تعذّر العثور على رابط البوت حالياً؛ المحرر والملف ما زالا محفوظين هنا');
+    return base+text;
+  };
   window.fetch=async (input,init) => {
     if(typeof input!=='string'||!input.startsWith('/api/')) return rawFetch(input,init);
     const base=origin()||await ensureDiscovery();
-    if(!base) throw Error('مافي رابط موجود حالياً؛ شغّل البوت وانتظر إعادة المحاولة');
+    if(!base) {const error=Error('مافي رابط موجود حالياً؛ شغّل البوت وانتظر إعادة المحاولة');error.code='BOT_ORIGIN_UNAVAILABLE';throw error;}
     return rawFetch(base+input,init);
   };
   if(NativeEventSource) window.EventSource=class extends NativeEventSource {constructor(url,options){super(apiUrl(url),options);}};
