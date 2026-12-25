@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#171331">
-<script src="./theme.js?v=theme4"></script>
-<link rel="stylesheet" href="./theme.css?v=theme4">
+<script src="./theme.js?v=theme5"></script>
+<link rel="stylesheet" href="./theme.css?v=theme5">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,7 +18,7 @@
 <script src="./bridge.js"></script>
 <link rel="stylesheet" href="./auto-replies.css?v=media-20261215">
 <script defer src="./sitegen-web.js"></script>
-<script defer src="./settings-web.js?v=theme4" onload="if (typeof TAB !== 'undefined' && TAB === 'settings') render()"></script>
+<script defer src="./settings-web.js?v=theme5" onload="if (typeof TAB !== 'undefined' && TAB === 'settings') render()"></script>
 <script defer src="./member-manager.js" onload="if (typeof TAB !== 'undefined' && TAB === 'members') render()"></script>
 <script defer src="./schedule-web.js?v=20261215b" onload="if (typeof TAB !== 'undefined' && TAB === 'schedule') render()"></script>
 <script defer src="./messages-web.js" onload="if (typeof TAB !== 'undefined' && TAB === 'messages') render()"></script>
@@ -1195,9 +1195,9 @@ function renderGroups(v){
   const connectedCount = all.filter(isConnected).length;
   const attentionCount = all.length - connectedCount;
   let html = '<div class="gg-shell">' +
-    '<section class="gg-hero"><div class="gg-hero-content"><div><div class="gg-eyebrow">مساحة مجموعاتك</div><h2>كل مجموعاتك، في مكان واحد</h2><p>تابع مجموعاتك وأدر محادثاتها وحمايتها بسهولة.</p></div>' +
-    '<span class="gg-connection"><i class="dot '+(ST.waConnected?'on':'off')+'"></i>'+(ST.waConnected?'متصل الآن':'غير متصل')+'</span></div>' +
-    '<div class="gg-stats"><div class="gg-stat"><b>'+all.length+'</b><span>إجمالي المجموعات</span></div><div class="gg-stat"><b>'+connectedCount+'</b><span>اتصال جاهز</span></div><div class="gg-stat"><b>'+attentionCount+'</b><span>تحتاج انتباهاً</span></div></div></section>' +
+    '<section class="gg-hero gg-hero-compact" aria-label="ملخص المجموعات">' +
+    '<div class="gg-compact-title"><span aria-hidden="true">👥</span><strong>مجموعاتك</strong><span class="gg-total" aria-label="إجمالي المجموعات">'+all.length+'</span></div>' +
+    '<div class="gg-compact-info"><span class="gg-connection"><i class="dot '+(ST.waConnected?'on':'off')+'"></i>'+(ST.waConnected?'متصل':'غير متصل')+'</span><span><b>'+connectedCount+'</b> جاهزة</span><span><b>'+attentionCount+'</b> تنبيه</span></div></section>' +
     // ── [v8.98.7] 👥➕ زر «إضافة برابط» — لم يكن موجوداً إطلاقاً.
     //    كان المصدر الوحيد للمجموعات هو «تحديث من واتساب» (التي أنت عضو فيها).
     '<div class="gg-toolbar"><div class="gg-actions-main"><button class="gg-pill primary" data-refresh-groups><b>↻</b> تحديث من واتساب</button>' +
