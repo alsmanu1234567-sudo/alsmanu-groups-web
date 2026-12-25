@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#171331">
 <title>مركز إدارة المجموعات</title>
 <script src="./bridge.js"></script>
-<link rel="stylesheet" href="./auto-replies.css">
+<link rel="stylesheet" href="./auto-replies.css?v=media-20261215">
 <script defer src="./sitegen-web.js"></script>
 <script defer src="./settings-web.js" onload="if (typeof TAB !== 'undefined' && TAB === 'settings') render()"></script>
 <script defer src="./member-manager.js" onload="if (typeof TAB !== 'undefined' && TAB === 'members') render()"></script>
@@ -18,7 +18,7 @@
 <script defer src="./ai-web.js" onload="if (typeof TAB !== 'undefined' && TAB === 'ai') render()"></script>
 <script defer src="./status-web.js" onload="if (typeof TAB !== 'undefined' && TAB === 'status') render()"></script>
 <script defer src="./auto-join-web.js?v=8.100.0" onload="if (typeof TAB !== 'undefined' && TAB === 'autoJoin') render()"></script>
-<script defer src="./auto-replies.js" onload="if (typeof TAB !== 'undefined' && TAB === 'replies') render()"></script>
+<script defer src="./auto-replies.js?v=media-20261215" onload="if (typeof TAB !== 'undefined' && TAB === 'replies') render()"></script>
 <style>
 :root{
   --bg:#0a0e1a;--card:#141927;--card2:#1c2436;--line:#252e45;
@@ -255,8 +255,8 @@ body{background:radial-gradient(ellipse at 5% 0%,rgba(192,141,255,.18),transpare
 @media(max-width:560px){.gg-hero{padding:18px 15px;border-radius:21px}.gg-hero h2{font-size:19px}.gg-hero-content{gap:8px}.gg-connection{padding:7px 8px;font-size:10px}.gg-stats{margin-top:14px}.gc-head{padding:14px 13px 12px}.gc-pic{width:48px;height:48px;font-size:22px}.gc-actions{grid-template-columns:1fr 1fr;padding:11px 12px 13px}.gc-act{font-size:10.5px;padding-inline:6px}}
 @media(min-width:900px){.gg-shell{max-width:1060px;margin:0 auto}.gc-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<script src="./groups-guard-web.js"></script>
-<script src="./ai-card-web.js"></script>
+<script src="./groups-guard-web.js?v=media-20261215"></script>
+<script src="./ai-card-web.js?v=media-20261215"></script>
 <script src="./commands-web.js"></script>
 <script>
 const TG = window.Telegram?.WebApp;
@@ -650,10 +650,10 @@ let CHSR = { q: "", loading: false, results: null, error: "", busy: null, showSa
 // رابط صورة القناة المحفوظة (يعمل مع توكن الواجهة)
 function chImg(c){
   const f = c && c.pictureFile;
-  if (f) return "/api/fw/channel/image/" + encodeURIComponent(f) + "?token=" + encodeURIComponent(TOKEN);
+  if (f) return window.BOT_API_URL("/api/fw/channel/image/" + encodeURIComponent(f) + "?token=" + encodeURIComponent(TOKEN));
   const p = c && c.picture ? String(c.picture) : "";
   if (!p) return "";
-  if (p.startsWith("/api/fw/channel/image/")) return p + (p.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(TOKEN);
+  if (p.startsWith("/api/fw/channel/image/")) return window.BOT_API_URL(p + (p.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(TOKEN));
   return p;
 }
 function chAvatar(src, size){
@@ -2214,7 +2214,7 @@ async function delRule(){
 load();
 setInterval(()=>{if(!document.hidden)load()}, 50000);
 </script>
-<script defer src="./chats-web.js?v=8.94.2" onload="if (typeof TAB !== 'undefined' && TAB === 'chats') render()"></script>
+<script defer src="./chats-web.js?v=media-20261215" onload="if (typeof TAB !== 'undefined' && TAB === 'chats') render()"></script>
 <script defer src="./group-chat-web.js?v=8.94.2"></script>
 </body>
 </html>
