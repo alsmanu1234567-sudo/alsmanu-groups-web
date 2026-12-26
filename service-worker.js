@@ -11,3 +11,27 @@ self.addEventListener('fetch', event => {
     {status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}}
   )));
 });
+
+// Push payloads are supplied by the authenticated bot through the browser's
+// push service. Never include credentials or message text in navigation URLs.
+self.addEventListener('push', event => {
+  let data={};
+  try { data=event.data?.json() || {}; } catch { data={}; }
+  const title=String(data.title || 'رسالة خاصة جديدة').slice(0,80);
+  const body=String(data.body || 'وصلتك رسالة جديدة').slice(0,180);
+  const icon=new URL('icons/icon-192.png',self.registration.scope).href;
+  event.waitUntil(self.registration.showNotification(title,{
+    body,dir:'auto',lang:'ar',icon,badge:icon,vibrate:[120,60,120],
+    data:{kind:'private-chat'},
+  }));
+});
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const scope=new URL(self.registration.scope);
+    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const existing=windows.find(client=>{try{const u=new URL(client.url);return u.origin===scope.origin && u.pathname.startsWith(scope.pathname)}catch{return false}});
+    if(existing){try{existing.postMessage({type:'private-chat-notification'});return await existing.focus()}catch{}}
+    return self.clients.openWindow(new URL('./?section=chats',scope).href);
+  })());
+});

@@ -13,12 +13,12 @@
 <meta name="apple-mobile-web-app-title" content="لوحة البوت">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-<script src="./pwa-install.js"></script>
+<script src="./pwa-install.js?v=push1"></script>
 <title>مركز إدارة المجموعات</title>
 <script src="./bridge.js?v=upload2"></script>
 <link rel="stylesheet" href="./auto-replies.css?v=media-20261215">
 <script defer src="./sitegen-web.js"></script>
-<script defer src="./settings-web.js?v=archive10" onload="if (typeof TAB !== 'undefined' && TAB === 'settings') render()"></script>
+<script defer src="./settings-web.js?v=push1" onload="if (typeof TAB !== 'undefined' && TAB === 'settings') render()"></script>
 <script defer src="./member-manager.js" onload="if (typeof TAB !== 'undefined' && TAB === 'members') render()"></script>
 <script defer src="./schedule-web.js?v=compact9" onload="if (typeof TAB !== 'undefined' && TAB === 'schedule') render()"></script>
 <script defer src="./messages-web.js?v=compact9" onload="if (typeof TAB !== 'undefined' && TAB === 'messages') render()"></script>
@@ -481,6 +481,7 @@ async function addChannel(jsonStr){
 
 // ─── التبويبات ──────────────────────────────────────────────────
 function selectTab(tab, shouldRender=true){
+  if (TAB === "chats" && tab !== "chats") window.ChatsUI?.stopAutoRefresh?.();
   if (TAB === "schedule" && tab !== "schedule" && typeof window.ScheduleUI?.leave === "function" && !window.ScheduleUI.leave()) return;
   TAB = ["dashboard", "schedule", "messages", "groups", "chats", "members", "channels", "replies", "ai", "mymsgs", "autoJoin", "status", "sessions", "settings"].includes(tab) ? tab : "rules";
   document.querySelectorAll(".tab").forEach(t=>{const active=t.dataset.tab===TAB;t.classList.toggle("act",active);if(active)t.setAttribute("aria-current","page");else t.removeAttribute("aria-current");});
@@ -2259,7 +2260,7 @@ async function delRule(){
 load();
 setInterval(()=>{if(!document.hidden)load()}, 50000);
 </script>
-<script defer src="./chats-web.js?v=chatstudio1" onload="if (typeof TAB !== 'undefined' && TAB === 'chats') render()"></script>
+<script defer src="./chats-web.js?v=chatlive2" onload="if (typeof TAB !== 'undefined' && TAB === 'chats') render()"></script>
 <script defer src="./group-chat-web.js?v=voice14"></script>
 </body>
 </html>

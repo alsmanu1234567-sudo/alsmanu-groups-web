@@ -25,6 +25,9 @@
     try { await selected.prompt(); await selected.userChoice; } catch { instructions(); }
   });
   document.addEventListener('keydown', event => { if (event.key === 'Escape') document.getElementById('pwa-install-help')?.remove(); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', event => {
+    if (event.data?.type === 'private-chat-notification' && typeof window.selectTab === 'function') window.selectTab('chats');
+  });
   updateInstalled();
   const display = matchMedia('(display-mode: standalone)');
   display.addEventListener?.('change', updateInstalled);
