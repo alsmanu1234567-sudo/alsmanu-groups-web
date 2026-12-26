@@ -32,6 +32,6 @@
   const display = matchMedia('(display-mode: standalone)');
   display.addEventListener?.('change', updateInstalled);
   window.addEventListener('load', () => {
-    if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('./service-worker.js', {scope:'./'}).catch(() => {});
+    if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('./service-worker.js', {scope:'./',updateViaCache:'none'}).catch(() => {});
   }, {once:true});
 })();
