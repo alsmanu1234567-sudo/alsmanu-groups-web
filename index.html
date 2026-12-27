@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="./fonts.css?v=1">
 <link rel="stylesheet" href="./theme.css?v=archive2">
 <link rel="stylesheet" href="./chat-design.css?v=2">
+<link rel="stylesheet" href="./nav-shell.css?v=1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2263,7 +2264,8 @@ async function delRule(){
 load();
 setInterval(()=>{if(!document.hidden)load()}, 50000);
 </script>
-<script defer src="./chats-web.js?v=polished2" onload="if (typeof TAB !== 'undefined' && TAB === 'chats') render()"></script>
-<script defer src="./group-chat-web.js?v=chat-design2"></script>
+<script defer src="./nav-shell.js?v=1"></script>
+<script defer src="./chats-web.js?v=nav1" onload="if (typeof TAB !== 'undefined' && TAB === 'chats') render()"></script>
+<script defer src="./group-chat-web.js?v=member-names1"></script>
 </body>
 </html>
