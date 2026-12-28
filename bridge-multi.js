@@ -32,9 +32,9 @@
  const currentToken=()=>selected?store.token(selected):'';
  function display(message){const el=panel?.querySelector('[data-message]');if(el)el.textContent=message;}
  function removePanel(){panel?.remove();panel=null;}
- async function chooser({message='',target=''}={}){
+ async function chooser({message='',target='',recovery=false}={}){
   removePanel();
-  panel=document.createElement('div');panel.id='multi-server-dialog';
+  panel=document.createElement('div');panel.id='multi-server-dialog';if(recovery)panel.dataset.autoReconnect='1';
   panel.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="multi-title"><h2 id="multi-title">🔐 حسابات السيرفرات</h2><p data-message role="status" aria-live="polite"></p><div data-list>جارٍ تحميل القائمة…</div><div data-login hidden><label>كلمة المرور للسيرفر المختار<input data-password type="password" autocomplete="current-password"></label><button data-submit type="button">دخول</button><button data-back type="button">رجوع للقائمة</button></div><div><button data-refresh type="button">تحديث القائمة</button> <button data-wait type="button">انتظار / إغلاق</button></div></div>`;
   document.body.appendChild(panel);display(message);
   const thisPanel=panel, holder=panel.querySelector('[data-list]'),login=panel.querySelector('[data-login]'),pass=panel.querySelector('[data-password]'),submit=panel.querySelector('[data-submit]');
@@ -48,7 +48,7 @@
   if(!choices.length){holder.textContent='لا يوجد سيرفر منشور بعد. حدّث البوت وشغّله على كل سيرفر.';return;}
   function choose(row){
    if(!row.available){display('السيرفر غير متاح حالياً.');return;}
-   holder.hidden=true;login.hidden=false;pass.value='';display('السيرفر المختار: '+row.name+' — أدخل كلمة مروره فقط.');
+   thisPanel.dataset.autoReconnect='0';holder.hidden=true;login.hidden=false;pass.value='';display('السيرفر المختار: '+row.name+' — أدخل كلمة مروره فقط.');
    pass.focus();
    submit.onclick=async()=>{
     if(!pass.value){display('أدخل كلمة المرور أولاً.');return;}
@@ -90,10 +90,10 @@
    if(!r.ok)throw Error('offline');const d=await r.json();
    if(d.tokenValid===false){store.removeToken(selected);sessionStorage.removeItem(tokenKey);checkingPaused=true;await chooser({message:'انتهى تسجيل الدخول. أدخل كلمة المرور مجدداً.',target:selected});return;}
    if(d.tokenValid!==true)throw Error('offline');
-   failures=0;const notice=document.getElementById('multi-retry-notice');if(notice)notice.hidden=true;schedule(60000);
+   failures=0;const notice=document.getElementById('multi-retry-notice');if(notice)notice.hidden=true;if(panel?.dataset.autoReconnect==='1')removePanel();schedule(60000);
   }catch{
    activeOrigin='';sessionStorage.removeItem(baseKey);failures++;
-   if(failures>=5){checkingPaused=true;const notice=document.getElementById('multi-retry-notice');if(notice)notice.hidden=true;if(!panel)await chooser({message:'السيرفر المحفوظ غير متاح بعد خمس محاولات. اختر سيرفراً آخر أو انتظر.'});}
+   if(failures>=5){const notice=document.getElementById('multi-retry-notice');if(notice)notice.hidden=true;if(!panel)await chooser({message:'السيرفر المحفوظ غير متاح بعد خمس محاولات. تستمر المحاولة تلقائياً، أو اختر سيرفراً آخر.',recovery:true});schedule(15000);}
    else {const notice=document.getElementById('multi-retry-notice');if(notice){notice.hidden=false;notice.textContent='السيرفر غير متاح؛ محاولة '+failures+' من 5…';}schedule(5000);}
   }finally{checking=false;}
  }
@@ -107,7 +107,12 @@
   sessionStorage.removeItem(baseKey);
   window.BOT_API_URL=value=>{const text=String(value||'');return text.startsWith('/api/')?(activeOrigin?activeOrigin+text:'#'):text};
   window.BOT_RESOLVE_API_URL=async value=>{const text=String(value||'');if(!text.startsWith('/api/'))return text;const base=activeOrigin||await resolve();if(!base)throw Error('السيرفر المحفوظ غير متاح');return base+text;};
-  window.fetch=async(input,init)=>{if(typeof input!=='string'||!input.startsWith('/api/'))return rawFetch(input,init);const base=activeOrigin||await resolve();if(!base)throw Error('السيرفر المحفوظ غير متاح');return rawFetch(base+input,{...init,redirect:'error'});};
+  window.fetch=async(input,init)=>{
+   if(typeof input!=='string'||!input.startsWith('/api/'))return rawFetch(input,init);
+   const base=activeOrigin||await resolve();if(!base){if(!checkingPaused&&!checking)schedule(0);throw Error('السيرفر المحفوظ غير متاح')}
+   try{return await rawFetch(base+input,{...init,redirect:'error'})}
+   catch(error){if(activeOrigin===base){activeOrigin='';sessionStorage.removeItem(baseKey)}if(!checkingPaused&&!checking)schedule(0);throw error}
+  };
   if(NativeEventSource)window.EventSource=class extends NativeEventSource{constructor(url,opts){super(window.BOT_API_URL(url),opts)}};
  }
  function init(){if(selected){const notice=document.createElement('div');notice.id='multi-retry-notice';notice.hidden=true;document.body.appendChild(notice);check();}else{list().then(rows=>{if(rows.length)chooser({message:'اختر السيرفر أولاً ثم أدخل كلمة مروره. قد تحتاج لتسجيل الدخول مرة واحدة بعد التحديث.'})}).catch(()=>{});}}

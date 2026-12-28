@@ -8,11 +8,12 @@ const root=path.join(__dirname,'..'),a='a'.repeat(32),b='b'.repeat(32),tokenA='a
   const ctx=await browser.newContext();const page=await ctx.newPage();
   await page.addInitScript(({a,b,tokenA,tokenB})=>{
    if(!localStorage.getItem('test-initialized')){localStorage.setItem('test-initialized','yes');localStorage.setItem('bot_device_token_v1','f'.repeat(64));}
-   const origSetTimeout=window.setTimeout;window.setTimeout=(fn,n,...rest)=>origSetTimeout(fn,n===5000?15:n,...rest);
+   const origSetTimeout=window.setTimeout;window.setTimeout=(fn,n,...rest)=>origSetTimeout(fn,n===5000?15:n===15000?30:n,...rest);
    const record=x=>{const arr=JSON.parse(localStorage.getItem('test-calls')||'[]');arr.push(x);localStorage.setItem('test-calls',JSON.stringify(arr))};
    window.fetch=async(url,opts={})=>{url=String(url);
     if(url.includes('bot-servers.json')){if(localStorage.getItem('test-offline')==='yes')throw Error('offline');return new Response(JSON.stringify({servers:[{id:a,name:localStorage.getItem('test-published-a')||'الأول',origin:'https://first.trycloudflare.com',expiresAt:new Date(Date.now()+600000).toISOString()},{id:b,name:'الثاني',origin:'https://second.trycloudflare.com',expiresAt:new Date(Date.now()+600000).toISOString()}]}),{status:200})}
     if(url.includes('bot-address.json'))return new Response(JSON.stringify({origin:'https://first.trycloudflare.com',expiresAt:new Date(Date.now()+600000).toISOString()}),{status:200});
+    if(url.endsWith('/api/test-write')){record({write:url});if(localStorage.getItem('test-api-down')==='yes')throw Error('network failure');return new Response(JSON.stringify({ok:true}),{status:200})}
     if(url.endsWith('/healthz'))return new Response(JSON.stringify({ok:true}),{status:200});
     if(url.endsWith('/api/webapp/whoami')&&opts.headers?.['x-webapp-token']==='f'.repeat(64))record({legacyTokenLeak:true});
     if(url.endsWith('/api/webapp/whoami'))return new Response(JSON.stringify({tokenValid:true}),{status:200});
@@ -39,7 +40,10 @@ const root=path.join(__dirname,'..'),a='a'.repeat(32),b='b'.repeat(32),tokenA='a
   assert.equal(await page.evaluate(id=>localStorage.getItem('bot_server_token_v2:'+id),a),tokenA);
   await page.evaluate(()=>localStorage.setItem('test-offline','yes'));await page.reload();await page.getByText(/خمس محاولات/).waitFor({timeout:10000});
   assert.equal(await page.evaluate(()=>localStorage.getItem('bot_server_selected_v2')),b);assert.equal(await page.evaluate(()=>sessionStorage.getItem('fw_token')),tokenB);
-  await page.locator('[data-wait]').click();assert.equal(await page.evaluate(()=>localStorage.getItem('bot_server_selected_v2')),b);
-  console.log('PASS multi-server selection, isolation, wrong password and five retries');await ctx.close();
+  await page.evaluate(()=>localStorage.removeItem('test-offline'));await page.locator('#multi-server-dialog').waitFor({state:'detached',timeout:10000});assert.equal(await page.evaluate(()=>localStorage.getItem('bot_server_selected_v2')),b);assert.equal(await page.evaluate(()=>sessionStorage.getItem('fw_token')),tokenB);
+  await page.evaluate(()=>localStorage.setItem('test-api-down','yes'));await page.evaluate(()=>fetch('/api/test-write',{method:'POST',body:'test'}).catch(()=>{}));
+  await page.waitForFunction(()=>window.BOT_API_URL('/api/example').startsWith('https://second.trycloudflare.com/'),null,{timeout:5000});
+  await page.waitForTimeout(100);assert.equal((await page.evaluate(()=>JSON.parse(localStorage.getItem('test-calls')))).filter(c=>c.write).length,1);await page.evaluate(()=>localStorage.removeItem('test-api-down'));
+  console.log('PASS multi-server selection, isolation, wrong password, retries and automatic recovery');await ctx.close();
  }finally{await browser.close();server.closeAllConnections?.();await new Promise(r=>server.close(r))}
 })().catch(error=>{console.error(error);process.exitCode=1});
