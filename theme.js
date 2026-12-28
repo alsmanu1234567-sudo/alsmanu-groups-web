@@ -47,6 +47,8 @@
   // The chat design is independent of the site palette and stays on this device.
   const chatKey='bot_chat_design_v1';
   const chatCatalog=[
+    {id:'samar',label:'سَمَر · ليلي',preview:['#0a192b','#1c2b40','#4de3c4']},
+    {id:'samar-light',label:'سَمَر · نهاري',preview:['#e5f2f6','#ffffff','#4de3c4']},
     {id:'original',label:'الشكل القديم',preview:['#18142e','#433659','#b8a1ff']},
     {id:'modern',label:'الشكل الجديد · فاتح',preview:['#eff5fc','#ffffff','#1969ed']},
     {id:'modern-dark',label:'الشكل الجديد · داكن',preview:['#101b2c','#16243b','#1969ed']},

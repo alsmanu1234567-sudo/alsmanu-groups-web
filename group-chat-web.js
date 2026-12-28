@@ -880,7 +880,7 @@
     const editBtn = (m.fromMe && !revoked)
       ? `<button type="button" class="hck-rbtn hck-edit-button" data-editbtn="${esc(m.id)}" title="تعديل الرسالة" aria-label="تعديل الرسالة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4"/></svg></button>`
       : '';
-    const avatar=m.fromMe && String(document.documentElement.dataset.chatDesign||'').startsWith('modern') ? '' : profileCircle(m);
+    const avatar=m.fromMe && /^(modern|samar)/.test(document.documentElement.dataset.chatDesign||'') ? '' : profileCircle(m);
     const headline=avatar||who||reply?`<div class="hck-headline">${avatar}<div style="flex:1;min-width:0">${who}${reply}</div></div>`:'';
     return `<article class="hck-msg${mine}${m.pending ? ' pending' : ''}${revoked ? ' revoked' : ''}" data-id="${esc(m.id)}" data-preview="${esc((m.text || labelOf(m) || '').slice(0, 110))}">
       ${headline}
@@ -906,7 +906,7 @@
   }
   // Date separators are a display-only part of the optional chat design.
   function chatTimeline(list){
-    if(!String(document.documentElement.dataset.chatDesign||'').startsWith('modern'))return list.map(bubble).join('');
+    if(!/^(modern|samar)/.test(document.documentElement.dataset.chatDesign||''))return list.map(bubble).join('');
     const today=new Date(),yesterday=new Date();yesterday.setDate(today.getDate()-1);let previous='';
     return list.map(message=>{const ts=chatTimestamp(message.ts);if(!ts)return bubble(message);const date=new Date(ts);if(!Number.isFinite(date.getTime()))return bubble(message);const key=date.toDateString();if(key===previous)return bubble(message);previous=key;
       const label=key===today.toDateString()?'اليوم':key===yesterday.toDateString()?'أمس':date.toLocaleDateString('ar',{year:'numeric',month:'long',day:'numeric'});
