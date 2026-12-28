@@ -27,7 +27,7 @@
     try {
       const response=await fetch(path,init),json=await response.json().catch(()=>({}));
       checkScope();
-      if(!response.ok || json.error)throw Error(json.error || ('HTTP '+response.status));
+      if(!response.ok || json.error){const e=Error(json.error || ('HTTP '+response.status));e.code=json.code||null;e.status=response.status;throw e;}
       return json;
     } catch(error) {checkScope();throw error;}
   }
@@ -2116,9 +2116,9 @@
     const match=String(input.value||'').match(/^\s*\/ai(?:\s+([\s\S]*))?\s*$/i);if(!match)return false;
     input.value='';syncComposer();openChatAi(null,false,(match[1]||'').trim());return true;
   }
-  // /sp is a foreground, sequential task: closing/changing the chat stops new requests.
+  // Foreground sender: each request is scoped to this chat and sends only once.
   let spTask=null;
-  function closeSp(){if(spTask){spTask.stopped=true;spTask.wake?.();spTask=null}el('hck-sp-overlay')?.remove()}
+  function closeSp(){if(spTask){spTask.stopped=true;spTask=null}el('hck-sp-overlay')?.remove()}
   function activateSpCommand(){
     const input=el('hck-in');if(!input||!state.jid)return false;
     if(!/^\s*\/sp\s*$/i.test(input.value||''))return false;
@@ -2127,41 +2127,69 @@
   function openSp(){
     const epoch=state.scopeEpoch,jid=state.jid,source=state.sourceNumberId,overlay=document.createElement('div');
     overlay.id='hck-sp-overlay';overlay.setAttribute('dir','rtl');
-    overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px';
-    overlay.innerHTML=`<section role="dialog" aria-modal="true" aria-label="تكرار رسالة" style="box-sizing:border-box;background:#17242b;color:#fff;border:1px solid #41545a;border-radius:16px;padding:18px;width:min(100%,430px);max-height:90dvh;overflow:auto;font:16px sans-serif"><h3 style="margin:0 0 12px">تكرار رسالة</h3><form data-form style="display:grid;gap:12px"><label>الرسالة<textarea data-text required maxlength="3500" rows="3" style="display:block;box-sizing:border-box;width:100%;margin-top:5px;padding:9px;border-radius:8px"></textarea></label><label>العدد (1–50)<input data-count type="number" min="1" max="50" value="3" required style="display:block;width:100%;box-sizing:border-box;padding:9px"></label><label>الفاصل بين الرسائل<select data-speed style="display:block;width:100%;padding:9px"><option value="5000">5 ثوانٍ</option><option value="3000">3 ثوانٍ</option><option value="2000" selected>ثانيتان</option><option value="1000">ثانية واحدة (الأسرع)</option></select></label><label>عند فشل الإرسال<select data-failure style="display:block;width:100%;padding:9px"><option value="stop">أوقف العملية</option><option value="ask">اسألني قبل متابعة الباقي</option></select></label><div style="display:flex;gap:8px"><button type="submit">متابعة</button><button type="button" data-cancel>إلغاء</button></div></form><div data-consent hidden><p data-recipient></p><p>هل الطرف المستلم موافق على تكرار هذه الرسالة؟ تأكيدك إقرار منك، ولا يتحقق من الطرف الآخر.</p><button type="button" data-yes>تم</button> <button type="button" data-no>لا</button></div><div data-running hidden><p data-status role="status"></p><p style="font-size:13px">إغلاق المحادثة أو الصفحة يوقف الطلبات الجديدة. الطلب الجاري قد يكتمل.</p><button type="button" data-faster>زيادة السرعة</button> <button type="button" data-stop>إيقاف</button> <button type="button" data-resume hidden>متابعة الباقي</button> <button type="button" data-close hidden>إغلاق</button></div></section>`;
+    overlay.innerHTML=`<style>
+      #hck-sp-overlay{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,9,12,.78);backdrop-filter:blur(9px);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#ecf7f4}
+      #hck-sp-overlay *{box-sizing:border-box}#hck-sp-overlay [hidden]{display:none!important}
+      #hck-sp-overlay .sp-card{position:relative;width:min(100%,450px);max-height:min(90dvh,760px);overflow:auto;border-radius:25px;border:1px solid #3a5752;background:linear-gradient(155deg,#1b302d 0%,#13231f 46%,#101c1b 100%);box-shadow:0 24px 85px #000a,0 0 0 1px #ffffff08 inset;padding:23px;scrollbar-color:#42655b transparent}
+      #hck-sp-overlay .sp-top{display:flex;align-items:center;gap:13px;margin-bottom:19px}#hck-sp-overlay .sp-icon{flex:0 0 48px;height:48px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(140deg,#2de0a2,#14a979);color:#083c2c;box-shadow:0 8px 22px #13c98d30;font-size:22px;font-weight:800}
+      #hck-sp-overlay h3{font-size:20px;line-height:1.3;letter-spacing:-.3px;margin:0;color:#f7fffc}#hck-sp-overlay .sp-sub{font-size:12px;color:#9dbbb2;margin:4px 0 0}#hck-sp-overlay .sp-x{margin-right:auto;flex:none;width:36px;height:36px;display:grid;place-items:center;border:1px solid #ffffff16;background:#ffffff08;color:#c1d6cf;font-size:20px;border-radius:12px;padding:0}
+      #hck-sp-overlay .sp-target{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:13px;border:1px solid #3f6559;background:#8fe3bf0b;margin-bottom:18px;color:#badbd0;font-size:12px}#hck-sp-overlay .sp-dot{width:8px;height:8px;background:#4be4a9;border-radius:50%;box-shadow:0 0 12px #4be4a9}#hck-sp-overlay .sp-target strong{color:#e8f8f2;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      #hck-sp-overlay .sp-form{display:grid;gap:15px}#hck-sp-overlay .sp-label{display:block;color:#e5f3ee;font-size:13px;font-weight:700;margin:0 0 7px}#hck-sp-overlay .sp-muted{font-weight:400;color:#95ada6;font-size:11px}
+      #hck-sp-overlay textarea,#hck-sp-overlay input,#hck-sp-overlay select{display:block;width:100%;border:1px solid #3a5650;border-radius:13px;outline:none;background:#0d1b19;color:#f1fbf7;font:inherit;padding:12px 13px;transition:border .18s,box-shadow .18s}#hck-sp-overlay textarea{min-height:98px;resize:vertical;line-height:1.6}#hck-sp-overlay textarea::placeholder{color:#718d84}#hck-sp-overlay input:focus,#hck-sp-overlay textarea:focus,#hck-sp-overlay select:focus{border-color:#43d9a2;box-shadow:0 0 0 3px #35d99a20}
+      #hck-sp-overlay .sp-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}#hck-sp-overlay .sp-hint{margin:7px 2px 0;color:#91aba2;font-size:11px;line-height:1.5}#hck-sp-overlay button{font:700 13px system-ui,sans-serif;cursor:pointer}#hck-sp-overlay button:disabled{opacity:.48;cursor:default}
+      #hck-sp-overlay .sp-actions{display:flex;gap:9px;margin-top:5px}#hck-sp-overlay .sp-primary,#hck-sp-overlay .sp-secondary,#hck-sp-overlay .sp-danger{border-radius:13px;padding:13px 15px;min-height:45px}#hck-sp-overlay .sp-primary{flex:1;background:linear-gradient(135deg,#41e5aa,#20c58c);border:0;color:#083d2c;box-shadow:0 6px 18px #1fd99a2b}#hck-sp-overlay .sp-secondary{background:#ffffff0a;border:1px solid #ffffff20;color:#d0e7df}#hck-sp-overlay .sp-danger{background:#fa6b7420;border:1px solid #f2748070;color:#ffbbc0}#hck-sp-overlay button:focus-visible{outline:2px solid #77f1bd;outline-offset:3px}
+      #hck-sp-overlay .sp-consent{padding:3px 0 0}#hck-sp-overlay .sp-consent-icon{width:58px;height:58px;border-radius:19px;margin:3px auto 16px;display:grid;place-items:center;color:#60e9b2;background:#49dca31b;font-size:28px}#hck-sp-overlay .sp-consent h4{text-align:center;font-size:18px;margin:0 0 8px}#hck-sp-overlay .sp-copy{text-align:center;color:#a8c0b7;font-size:13px;line-height:1.8;margin:0 0 20px}#hck-sp-overlay .sp-consent .sp-actions>*{flex:1}
+      #hck-sp-overlay .sp-progress-box{border:1px solid #345148;border-radius:17px;background:#09191580;padding:16px;margin:0 0 16px}#hck-sp-overlay .sp-progress-head{display:flex;align-items:center;justify-content:space-between;gap:10px}#hck-sp-overlay .sp-progress-head strong{font-size:14px}#hck-sp-overlay .sp-percent{color:#6de7b4;font-weight:800;font-size:14px;direction:ltr}#hck-sp-overlay .sp-bar{height:7px;border-radius:10px;background:#ffffff12;overflow:hidden;margin:13px 0}#hck-sp-overlay .sp-bar>span{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#1bbd88,#7af4c0);transition:width .2s}#hck-sp-overlay .sp-status{color:#b7cec5;font-size:12px;line-height:1.7;margin:0;min-height:20px}#hck-sp-overlay .sp-speed-line{display:flex;align-items:center;justify-content:space-between;color:#9ab5ab;font-size:12px;margin:0 2px 10px}#hck-sp-overlay .sp-speed-line b{color:#6de7b4}
+      @media(max-width:350px){#hck-sp-overlay{padding:9px}#hck-sp-overlay .sp-card{padding:17px;border-radius:20px}#hck-sp-overlay .sp-row{grid-template-columns:1fr 1fr;gap:8px}}
+      @media(max-height:650px){#hck-sp-overlay .sp-card{padding:14px;max-height:94dvh}#hck-sp-overlay .sp-top{margin-bottom:9px;gap:9px}#hck-sp-overlay .sp-icon{flex-basis:40px;height:40px;border-radius:13px}#hck-sp-overlay h3{font-size:18px}#hck-sp-overlay .sp-sub{font-size:11px}#hck-sp-overlay .sp-target{padding:7px 10px;margin-bottom:10px}#hck-sp-overlay .sp-form{gap:9px}#hck-sp-overlay .sp-label{margin-bottom:4px}#hck-sp-overlay textarea{min-height:64px}#hck-sp-overlay textarea,#hck-sp-overlay input,#hck-sp-overlay select{padding:8px 10px}#hck-sp-overlay .sp-hint{margin-top:4px}#hck-sp-overlay .sp-actions{margin-top:2px}#hck-sp-overlay .sp-primary,#hck-sp-overlay .sp-secondary,#hck-sp-overlay .sp-danger{padding:9px 12px;min-height:40px}}
+    </style><section class="sp-card" role="dialog" aria-modal="true" aria-label="تكرار رسالة">
+      <header class="sp-top"><div class="sp-icon" aria-hidden="true">↻</div><div><h3>تكرار رسالة</h3><p class="sp-sub">رسالتك، بالعدد والسرعة اللي تختارها</p></div><button type="button" class="sp-x" data-cancel aria-label="إغلاق">×</button></header>
+      <div class="sp-target"><span class="sp-dot"></span><span>إلى</span><strong data-recipient></strong></div>
+      <form data-form class="sp-form">
+        <label><span class="sp-label">الرسالة <span class="sp-muted">· اكتب ما تريد إرساله</span></span><textarea data-text required maxlength="3500" placeholder="اكتب رسالتك هنا... ♥"></textarea></label>
+        <div class="sp-row"><label><span class="sp-label">عدد المرات</span><input data-count type="number" min="1" max="10000" step="1" value="500" required inputmode="numeric"><p class="sp-hint">حتى ١٠٬٠٠٠ مرة</p></label><label><span class="sp-label">السرعة</span><select data-speed><option value="1">هادئة</option><option value="3">متوسطة</option><option value="6" selected>سريعة</option><option value="12">أسرع ⚡</option></select><p class="sp-hint">طلبات متزامنة: <span data-speed-value>6</span></p></label></div>
+        <label><span class="sp-label">إذا تعذّر إرسال رسالة</span><select data-failure><option value="stop">أوقف العملية</option><option value="skip">واصل بقية الرسائل</option><option value="retry">أعد المحاولة مرة واحدة ثم واصل</option></select><p class="sp-hint" data-failure-note>إعادة المحاولة قد تكرر رسالة وصلت دون تأكيد.</p></label>
+        <div class="sp-actions"><button type="submit" class="sp-primary">متابعة  ←</button><button type="button" class="sp-secondary" data-cancel-bottom>إلغاء</button></div>
+      </form>
+      <div data-consent class="sp-consent" hidden><div class="sp-consent-icon">♡</div><h4>هل الطرف الآخر موافق؟</h4><p class="sp-copy">هل المستلم موافق على تكرار الرسالة؟<br>اختيارك «تم» تأكيد منك، وليس تحققاً مباشراً منه.</p><div class="sp-actions"><button type="button" class="sp-primary" data-yes>تم، موافق</button><button type="button" class="sp-secondary" data-no>لا</button></div></div>
+      <div data-running hidden><div class="sp-progress-box"><div class="sp-progress-head"><strong data-heading>جارٍ الإرسال</strong><span class="sp-percent" data-progress-label>0%</span></div><div class="sp-bar" role="progressbar" aria-label="تقدم العملية" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-progress></span></div><p data-status class="sp-status" role="status"></p></div><p class="sp-speed-line"><span>السرعة الحالية</span><b data-live-speed></b></p><div class="sp-actions"><button type="button" class="sp-primary" data-faster>⚡ زيادة السرعة</button><button type="button" class="sp-danger" data-stop>إيقاف</button><button type="button" class="sp-secondary" data-close hidden>إغلاق</button></div><p class="sp-hint">الإيقاف أو إغلاق الشات يمنع الطلبات الجديدة؛ قد تكتمل الطلبات الجارية.</p></div>
+    </section>`;
     el('hck-bg').appendChild(overlay);
-    const $=s=>overlay.querySelector(s), form=$('[data-form]'),consent=$('[data-consent]'),running=$('[data-running]'),status=$('[data-status]');
+    const $=s=>overlay.querySelector(s),form=$('[data-form]'),consent=$('[data-consent]'),running=$('[data-running]'),status=$('[data-status]');
     const alive=()=>state.scopeEpoch===epoch&&state.jid===jid&&state.sourceNumberId===source&&overlay.isConnected;
-    const task={stopped:false,wake:null,delay:2000,paused:false,failures:0};spTask=task;
-    $('[data-cancel]').onclick=closeSp;$('[data-no]').onclick=closeSp;
-    form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity())return;form.hidden=true;consent.hidden=false;$('[data-recipient]').textContent='المحادثة: '+(state.name||jid);};
-    const finish=message=>{if(!alive())return;status.textContent=message;$('[data-stop]').hidden=true;$('[data-faster]').hidden=true;$('[data-resume]').hidden=true;$('[data-close]').hidden=false;};
-    $('[data-close]').onclick=closeSp;
-    $('[data-stop]').onclick=()=>{task.stopped=true;task.wake?.();finish('تم إيقاف إرسال الطلبات الجديدة؛ قد يكتمل طلب جارٍ.');};
-    $('[data-faster]').onclick=()=>{task.delay=Math.max(1000,task.delay-1000);status.textContent='الفاصل الآن '+(task.delay/1000)+' ثانية؛ لن يقل عن ثانية.';task.wake?.();};
-    $('[data-resume]').onclick=()=>{task.paused=false;$('[data-resume]').hidden=true;task.wake?.();};
-    const wait=ms=>new Promise(resolve=>{let timer=setTimeout(done,ms);function done(){clearTimeout(timer);if(task.wake===done)task.wake=null;resolve()}task.wake=done});
-    $('[data-yes]').onclick=async()=>{
-      if(!alive()||task.started)return;task.started=true;consent.hidden=true;running.hidden=false;
-      const text=$('[data-text]').value.trim(),count=Number($('[data-count]').value),failure=$('[data-failure]').value;
-      task.delay=Number($('[data-speed]').value);if(!text||!Number.isInteger(count)||count<1||count>50){finish('بيانات غير صالحة.');return}
-      for(let i=0;i<count&&alive()&&!task.stopped;i++){
-        status.textContent='جارٍ تنفيذ الطلب '+(i+1)+' من '+count+'…';
-        try{
-          const out=await api('/api/wa/chat/spam',{jid,text,count:1,delayMs:1000});
-          if(!alive()||task.stopped)return;
-          if(out.sent!==1||out.errors?.length)throw Error('لم يُؤكَّد الإرسال');task.failures=0;
-        }catch(error){
-          if(!alive()||task.stopped)return;task.failures++;
-          const warning='تعذّر تأكيد الإرسال؛ قد تكون الرسالة وصلت. راجع الشات قبل أي متابعة. '+String(error.message||'');
-          if(failure==='stop'||task.failures>=2||i===count-1){finish(warning+' توقفت العملية.');return}
-          task.paused=true;status.textContent=warning+' يمكنك متابعة بقية الطلبات دون إعادة هذا الطلب.';$('[data-resume]').hidden=false;
-          while(task.paused&&!task.stopped&&alive())await wait(60000);
-          if(task.stopped||!alive())return;
+    const task={stopped:false,started:false,limit:6,active:0,next:0,settled:0,sent:0,failed:0};spTask=task;
+    $('[data-recipient]').textContent=state.name||jid;
+    $('[data-cancel]').onclick=closeSp;$('[data-cancel-bottom]').onclick=closeSp;$('[data-no]').onclick=closeSp;$('[data-close]').onclick=closeSp;
+    $('[data-speed]').onchange=()=>{$('[data-speed-value]').textContent=$('[data-speed]').value};
+    form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity())return;form.hidden=true;consent.hidden=false;$('[data-yes]').focus()};
+    const paint=()=>{if(!alive())return;const percent=task.count?Math.round(task.settled*100/task.count):0;$('[data-progress]').style.width=percent+'%';$('[data-progress-label]').textContent=percent+'%';$('.sp-bar').setAttribute('aria-valuenow',String(percent));$('[data-live-speed]').textContent=task.limit+' طلبات متزامنة';};
+    const finish=message=>{if(!alive())return;paint();$('[data-heading]').textContent=task.stopped?'توقفت العملية':'انتهت العملية';status.textContent=message;$('[data-stop]').hidden=true;$('[data-faster]').hidden=true;$('[data-close]').hidden=false;};
+    $('[data-stop]').onclick=()=>{task.stopped=true;finish('توقفت الطلبات الجديدة. قد تكتمل الطلبات الجارية؛ راجع الشات.');};
+    let pump=()=>{};
+    $('[data-faster]').onclick=()=>{task.limit=Math.min(12,task.limit+3);paint();$('[data-faster]').disabled=task.limit>=12;pump()};
+    $('[data-yes]').onclick=()=>{
+      if(!alive()||task.started)return;
+      const text=$('[data-text]').value.trim(),count=Number($('[data-count]').value),failure=$('[data-failure]').value,limit=Number($('[data-speed]').value);
+      if(!text||!Number.isInteger(count)||count<1||count>10000||![1,3,6,12].includes(limit)){form.hidden=false;consent.hidden=true;return}
+      task.started=true;task.count=count;task.limit=limit;consent.hidden=true;running.hidden=false;$('[data-faster]').disabled=limit>=12;paint();
+      const sendOne=async()=>{
+        let success=false,lastError=null;
+        for(let attempt=0;attempt<(failure==='retry'?2:1);attempt++){
+          if(!alive()||task.stopped)break;
+          try{const out=await api('/api/wa/chat/spam',{jid,text,count:1,delayMs:1000});if(out.sent!==1||out.errors?.length)throw Error('لم يُؤكَّد الإرسال');success=true;break}
+          catch(error){lastError=error;if(error?.code==='CHAT_SCOPE_CHANGED'||error?.code==='SINGLE_ACCOUNT_BLOCKED'||error?.status===401||error?.status===403)break;}
         }
-        if(i<count-1){const started=Date.now();while(alive()&&!task.stopped&&Date.now()-started<task.delay)await wait(Math.max(1,task.delay-(Date.now()-started)))}
-      }
-      if(alive()&&!task.stopped){finish('انتهت العملية. تحقق من حالة الرسائل في الشات.');setTimeout(()=>{if(alive())catchUp()},900)}
+        task.active--;if(!alive())return;task.settled++;if(success)task.sent++;else task.failed++;
+        if(task.stopped)return;
+        if(!success&&(failure==='stop'||lastError?.code==='CHAT_SCOPE_CHANGED'||lastError?.code==='SINGLE_ACCOUNT_BLOCKED'||lastError?.status===401||lastError?.status===403)){
+          task.stopped=true;finish('تعذّر تأكيد إرسال رسالة؛ قد تكون وصلت. راجع الشات، وقد تكتمل الطلبات الجارية.');return;
+        }
+        paint();status.textContent='تمت معالجة '+task.settled+' من '+task.count+' طلباً'+(task.failed?' · تعذّر تأكيد '+task.failed:'')+'؛ حالة التسليم في الشات.';
+        if(task.settled===task.count){finish('انتهت العملية. راجع الشات للتحقق من حالة الرسائل.');setTimeout(()=>{if(alive())catchUp()},900);return}
+        pump();
+      };
+      pump=()=>{if(!alive()||task.stopped)return;while(task.active<task.limit&&task.next<task.count){task.next++;task.active++;void sendOne()}};
+      status.textContent='بدأ الإرسال…';pump();
     };
     overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeSp()}});$('[data-text]').focus();
   }
