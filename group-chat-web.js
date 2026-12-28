@@ -181,7 +181,6 @@
     border-right:2px solid var(--acid);background:#0b1a08;color:#c9d8c9;font-size:11px}
   .hck-reply.on{display:flex}.hck-reply span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hck-reply button{width:26px;height:26px;border:0;border-radius:6px;background:#ffffff12;color:#eee;cursor:pointer}
-  .hck-command-bar{display:none}
   #hck-bg .hck-row .hck-inline-mic.hck-compose-tool{display:none}
   .hck-row{display:flex;align-items:flex-end;gap:7px}
   .hck-attach{box-sizing:border-box;position:absolute;bottom:100%;right:10px;width:min(310px,calc(100vw - 24px));padding:8px;display:grid;gap:4px;background:var(--card,#251e21);border:1px solid var(--line,#78675a);border-radius:17px;box-shadow:0 12px 36px #0009;z-index:20}.hck-attach[hidden]{display:none}.hck-attach button{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:0;border-radius:11px;color:var(--txt,#fff);background:transparent;text-align:right;font:inherit;cursor:pointer}.hck-attach button:hover,.hck-attach button:focus-visible{background:var(--card2,#443b38)}.hck-attach button span{width:31px;height:31px;display:grid;place-items:center;border-radius:10px;background:var(--card2,#443b38);color:var(--acc,#efd090);font-weight:800}.hck-attach button b{font-size:13px}.hck-attach button small{display:block;color:var(--mut,#bbb);font-size:10px}.hck-sticker-sound{display:block;margin:7px 0 0;border:1px solid var(--line,#78675a);border-radius:10px;background:var(--card2,#443b38);color:var(--txt,#fff);padding:7px 10px;font:inherit;cursor:pointer}
@@ -615,6 +614,10 @@
       return `<i style="height:${height}px"></i>`;
     }).join('');
     const duration = Number(m.seconds) > 0 ? voiceTime(m.seconds) : '--:--';
+    if(/^samar/.test(document.documentElement.dataset.chatDesign||''))return `<div class="hck-voice hck-samar-voice" data-voice-id="${esc(m.id)}" role="group" aria-label="مشغّل رسالة صوتية">
+      <div class="hck-voice-controls" dir="ltr"><button class="hck-voice-play" type="button" aria-label="تشغيل الرسالة الصوتية"><svg class="hck-voice-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.3v13.4L19 12z"/></svg><svg class="hck-voice-pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg></button>
+      <div class="hck-voice-content"><div class="hck-voice-wave"><div class="hck-voice-bars" aria-hidden="true">${bars}</div><input class="hck-voice-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="موضع تشغيل الصوت"></div><div class="hck-voice-times"><span class="hck-voice-elapsed">0:00</span><span class="hck-voice-duration">${duration}</span></div></div></div>
+      <details class="hck-samar-voice-more"><summary aria-label="خيارات الصوت">⋯</summary><div class="hck-voice-top"><span class="hck-voice-name" aria-hidden="true"></span><button class="hck-voice-mute" type="button" aria-label="كتم الصوت" aria-pressed="false">🔊</button><button class="hck-voice-speed" type="button" aria-label="سرعة التشغيل">1×</button></div><div class="hck-voice-bottom"><div class="hck-voice-status" role="status">اضغط للتشغيل</div><button type="button" class="hck-voice-download" aria-label="تنزيل الصوت إلى الجهاز"><span>تنزيل</span></button></div>${transcriptMarkup(m)}</details></div>`;
     return `<div class="hck-voice" data-voice-id="${esc(m.id)}" role="group" aria-label="مشغّل رسالة صوتية">
       <div class="hck-voice-top"><span class="hck-voice-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm-6-4a6 6 0 0 0 12 0M12 17v3m-3 0h6"/></svg></span><span class="hck-voice-name" aria-hidden="true"></span><button class="hck-voice-mute" type="button" aria-label="كتم الصوت" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm12-1c1.5 1 2.3 2.2 2.3 4s-.8 3-2.3 4"/></svg></button><button class="hck-voice-speed" type="button" aria-label="سرعة التشغيل">1×</button></div>
       <div class="hck-voice-controls"><button class="hck-voice-play" type="button" aria-label="تشغيل الرسالة الصوتية"><svg class="hck-voice-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.3v13.4L19 12z"/></svg><svg class="hck-voice-pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg></button>
@@ -872,8 +875,9 @@
     const deletedLine = revoked
       ? `<div class="hck-rev">🚫 <b>حُذفت هذه الرسالة</b></div>`
       : '';
+    const samar=/^samar/.test(document.documentElement.dataset.chatDesign||'');
     const who = (!m.fromMe && (m.name||m.participant))
-      ? `<div class="hck-who" data-pf="${esc(m.id)}" data-member="${esc(m.id)}" title="اضغط لفتح بروفايل العضو">◤ ${esc(messageName(m))}</div>`
+      ? `<div class="hck-who" data-pf="${esc(m.id)}" data-member="${esc(m.id)}" title="اضغط لفتح بروفايل العضو">${samar?'':'◤ '}${esc(messageName(m))}</div>`
       : '';
     const dl = !revoked && m.type === 'sticker' ? `<button class="hck-dl" data-sticker-download="${esc(m.id)}">⇩ تنزيل</button>` : (!revoked && !m.fromMe && (m.hasMedia || m.type === 'document')) ? `<button class="hck-dl" data-dl="${esc(m.id)}">⇩ تيليجرام</button>` : '';
     const reactBtn = revoked ? '' : `<button class="hck-rbtn" data-reactbtn="${esc(m.id)}" title="تفاعل بإيموجي">😊</button>`;
@@ -882,6 +886,15 @@
     const editBtn = (m.fromMe && !revoked)
       ? `<button type="button" class="hck-rbtn hck-edit-button" data-editbtn="${esc(m.id)}" title="تعديل الرسالة" aria-label="تعديل الرسالة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4"/></svg></button>`
       : '';
+    if(samar){
+      const avatar=!m.fromMe&&state.kind==='group'?profileCircle(m):'';
+      const header=who?`<div class="hck-headline">${who}</div>`:'';
+      const meta=`<span class="hck-meta"><span>${esc(m.time||nowTime())}</span>${editedTag}${ticksFor(m)}</span>`;
+      const actions=`<div class="hck-samar-actions" hidden role="group" aria-label="إجراءات الرسالة"><button type="button" data-samar-reply>↩ رد</button>${reactBtn?'<button type="button" data-reactbtn>😊 تفاعل</button>':''}${aiBtn?'<button type="button" data-aibtn>✦ رد بالذكاء</button>':''}${editBtn?'<button type="button" data-editbtn>✎ تعديل</button>':''}${dl||''}<button type="button" data-samar-member>معلومات</button></div>`;
+      return `<article tabindex="0" class="hck-msg hck-samar-message${mine}${avatar?' has-sender-avatar':''}${!revoked&&Array.isArray(m.reactions)&&m.reactions.length?' has-reactions':''}${m.pending?' pending':''}${revoked?' revoked':''}" data-id="${esc(m.id)}" data-preview="${esc((m.text||labelOf(m)||'').slice(0,110))}">
+        ${avatar}${header}${reply}${mediaBlock(m)}${richBlock(m)}<div class="hck-samar-copy">${text}${translated}${fallbackText}${deletedLine}${meta}</div>${revoked?'':reactionsBlock(m)}${actions}
+      </article>`;
+    }
     const avatar=m.fromMe && /^(modern|samar)/.test(document.documentElement.dataset.chatDesign||'') ? '' : profileCircle(m);
     const headline=avatar||who||reply?`<div class="hck-headline">${avatar}<div style="flex:1;min-width:0">${who}${reply}</div></div>`:'';
     return `<article class="hck-msg${mine}${m.pending ? ' pending' : ''}${revoked ? ' revoked' : ''}" data-id="${esc(m.id)}" data-preview="${esc((m.text || labelOf(m) || '').slice(0, 110))}">
@@ -933,6 +946,7 @@
   function render(messages, preserveScroll) {
     const body = el('hck-body');
     if (!body) return;
+    const openSamarId=body.querySelector('.hck-samar-actions:not([hidden])')?.closest('.hck-msg')?.dataset.id||'';
     const beforeBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 140;
     if (Array.isArray(messages)) state.messages = messages;
     state.messages.sort(compareMessages);
@@ -954,9 +968,10 @@
       const message = state.messages.find((m) => String(m.id) === String(node.dataset.id));
       if (message) {wireMessage(node, message);bindLocalMedia(node,message);const avatar=node.querySelector('.hck-pf');if(avatar){if(avatarObserver)avatarObserver.observe(avatar);else bindMessageAvatar(avatar,message)}}
     });
+    if(openSamarId){const previous=[...body.querySelectorAll('.hck-samar-message')].find(node=>node.dataset.id===openSamarId);if(previous)toggleSamarActions(previous)}
     syncVoice();
     if(el('hck-mentions')&&!el('hck-mentions').hidden)renderMentions();
-    const bottom = !preserveScroll || beforeBottom;
+    const bottom = (!preserveScroll || beforeBottom) && !openSamarId;
     if (bottom) {
       const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn) => setTimeout(fn, 0);
       raf(() => { try { body.scrollTop = body.scrollHeight; } catch { } });
@@ -1070,15 +1085,19 @@
     wireVoice(node, message);
     node.addEventListener('click',event=>{if(node.dataset.skip){event.preventDefault();event.stopImmediatePropagation()}},true);
     node.onclick = (event) => {
-      // Reply is selected by a right swipe, not by an accidental tap.
       if (node.dataset.skip) return;
+      if(node.classList.contains('hck-samar-message')&&!event.target.closest('button,a,input,video,audio,[data-pf],.hck-voice,.hck-react'))toggleSamarActions(node);
     };
-    node.querySelector('[data-aibtn]')?.addEventListener('click',event=>{event.stopPropagation();openChatAi(message,true)});
+    node.addEventListener('keydown',event=>{if(!node.classList.contains('hck-samar-message')||event.target!==node)return;if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleSamarActions(node)}else if(event.key==='Escape'){const menu=node.querySelector('.hck-samar-actions');if(menu&&!menu.hidden){event.preventDefault();event.stopPropagation();menu.hidden=true}}});
+    node.querySelector('[data-samar-reply]')?.addEventListener('click',event=>{event.stopPropagation();setReply({id:message.id,preview:node.dataset.preview,type:message.type});node.querySelector('.hck-samar-actions').hidden=true});
+    node.querySelector('[data-samar-member]')?.addEventListener('click',event=>{event.stopPropagation();node.querySelector('.hck-samar-actions').hidden=true;openMemberSheet(message)});
+    node.querySelector('[data-aibtn]')?.addEventListener('click',event=>{event.stopPropagation();const menu=node.querySelector('.hck-samar-actions');if(menu)menu.hidden=true;openChatAi(message,true)});
     node.querySelector('[data-readers]')?.addEventListener('click',event=>{event.stopPropagation();void openReaders(message)});
     // [EDIT v8.59.1] تعديل رسالتي: نكتب النص الجديد ويبقى القديم ظاهراً تحته
     node.querySelectorAll('[data-editbtn]').forEach((button) => button.addEventListener('click', (event) => {
       event.stopPropagation();
       node.dataset.skip = '1';
+      const menu=node.querySelector('.hck-samar-actions');if(menu)menu.hidden=true;
       editMessage(message, button);
       setTimeout(() => { delete node.dataset.skip; }, 420);
     }));
@@ -1086,6 +1105,7 @@
     node.querySelectorAll('[data-reactbtn]').forEach((button) => button.addEventListener('click', (event) => {
       event.stopPropagation();
       node.dataset.skip = '1';
+      const menu=node.querySelector('.hck-samar-actions');if(menu)menu.hidden=true;
       openReactionSheet(message);
       setTimeout(() => { delete node.dataset.skip; }, 420);
     }));
@@ -1116,9 +1136,21 @@
     }));
   }
 
+  function positionSamarActions(node,menu){
+    const rect=node.getBoundingClientRect(),width=menu.offsetWidth,height=menu.offsetHeight;
+    const vw=document.documentElement.clientWidth,vh=window.innerHeight;
+    const left=Math.max(8,Math.min(vw-width-8,rect.left));
+    const preferred=rect.top-height-6,top=preferred>=8?preferred:Math.min(vh-height-8,rect.bottom+6);
+    menu.style.left=left+'px';menu.style.top=Math.max(8,top)+'px';
+  }
+  function toggleSamarActions(node){
+    const menu=node.querySelector('.hck-samar-actions');if(!menu)return;
+    const wasOpen=!menu.hidden;el('hck-body')?.querySelectorAll('.hck-samar-actions').forEach(x=>x.hidden=true);menu.hidden=wasOpen;
+    if(!wasOpen)positionSamarActions(node,menu);
+  }
   function longPress(node, message) {
     let timer=null,fired=false,startX=0,startY=0,pointerId=null,swipe=false,moved=false;
-    const open=()=>{fired=true;try{openMemberSheet(message)}catch{}};
+    const open=()=>{fired=true;try{if(node.classList.contains('hck-samar-message'))toggleSamarActions(node);else openMemberSheet(message)}catch{}};
     const cancel=()=>{if(timer){clearTimeout(timer);timer=null}};
     const reset=()=>{node.style.transform='';node.classList.remove('swiping')};
     const start=event=>{
@@ -1143,7 +1175,7 @@
     node.addEventListener('pointerdown',start);node.addEventListener('pointermove',move,{passive:true});node.addEventListener('pointerup',end);
     node.addEventListener('pointercancel',()=>{cancel();reset();pointerId=null});
     node.addEventListener('pointerleave',event=>{if(event.pointerType==='mouse'){cancel();reset();pointerId=null}});
-    node.addEventListener('contextmenu',event=>{event.preventDefault();cancel();reset();fired=true;openMemberSheet(message)});
+    node.addEventListener('contextmenu',event=>{event.preventDefault();cancel();reset();fired=true;if(node.classList.contains('hck-samar-message'))toggleSamarActions(node);else openMemberSheet(message)});
   }
 
   function openLightbox(src, kind) {
@@ -2198,11 +2230,11 @@
     const input=el('hck-in');if(!input || !state.jid || el('hck-image-overlay') || el('hck-adult-overlay'))return false;
     const value=input.value,cursor=input.selectionStart??value.length;
     // Some Arabic keyboards insert direction marks or put the slash after the word.
-    const re=/(^|\s)(?:\/[\u200e\u200f\u061c]*(?:صورة|صور|سكس)|(?:صورة|صور|سكس)[\u200e\u200f\u061c]*\/)(?=$|[\s\u200e\u200f\u061c])/gu;
+    const re=/(^|\s)(?:\/[\u200e\u200f\u061c]*(?:صورة|صور|صو|سكس)|(?:صورة|صور|صو|سكس)[\u200e\u200f\u061c]*\/)(?=$|[\s\u200e\u200f\u061c])/gu;
     let chosen=null,match;while((match=re.exec(value))){const start=match.index+match[1].length,end=match.index+match[0].length;if(end<=cursor && /^[\s\u200e\u200f\u061c]*$/u.test(value.slice(end,cursor)))chosen={start,end};}
     if(!chosen)return false;
-    // لا نفتحه في منتصف كتابة /صورة عندما نصل مؤقتاً إلى /صور.
-    if(!forceShort && /^\/صور$/u.test(value.slice(chosen.start,chosen.end)) && chosen.end===value.length){scheduleImageCommand(700);return false;}
+    // لا نفتحه في منتصف كتابة /صورة عند الوصول إلى /صو أو /صور.
+    if(!forceShort && /^\/صو(?:ر)?$/u.test(value.slice(chosen.start,chosen.end)) && chosen.end===value.length){scheduleImageCommand(850);return false;}
     const adult=value.slice(chosen.start,chosen.end).includes('سكس');input.value=value.slice(0,chosen.start)+value.slice(chosen.end);syncComposer();
     const next=Math.max(chosen.start,cursor-(chosen.end-chosen.start));input.setSelectionRange(next,next);
     if(adult)openAdultImageSearch();else openImageSearch();return true;
@@ -2928,8 +2960,6 @@
           <button type="button" data-attach="video"><span>▷</span><b>فيديو</b></button>
           <button type="button" data-attach="sound-sticker"><span>♫</span><div><b>ملصق بصوت</b><small>صورة أو فيديو مع صوت حتى 15 ثانية</small></div></button>
           <button type="button" data-attach="document"><span>▤</span><b>ملف</b></button>
-        </div><div class="hck-command-bar" role="group" aria-label="أوامر المحادثة">
-          <button type="button" data-chat-command="ai">/ai</button><button type="button" data-chat-command="adult">/سكس</button><button type="button" data-chat-command="sp">/sp</button><button type="button" data-chat-command="image">/صورة</button>
         </div><div class="hck-row">
           <div class="hck-compose-box">
             <button type="button" class="hck-compose-tool" id="hck-open-stickers" title="الملصقات" aria-expanded="false" aria-label="فتح الملصقات المحفوظة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9a6 6 0 0 1 6 6v4.5a4 4 0 0 1-1.2 2.8l-3.5 3.5A4 4 0 0 1 13.5 21H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z"/><path d="M14 20v-3a3 3 0 0 1 3-3h3M8 9h.01M15 9h.01M8 13c1.2 1.7 3.8 1.7 5 0"/></svg></button>
@@ -2948,10 +2978,10 @@
       </footer>
     </div>`;
     document.body.appendChild(bg);
+    bg.addEventListener('click',event=>{if(!event.target.closest('.hck-samar-message'))bg.querySelectorAll('.hck-samar-actions').forEach(menu=>menu.hidden=true)});
     bg.addEventListener('pointerdown',prepareSendSound,{passive:true});bg.addEventListener('keydown',prepareSendSound);paintSendSoundButton();
-    bg.querySelectorAll('[data-chat-command]').forEach(button=>button.addEventListener('click',()=>{if(!state.jid)return;const cmd=button.dataset.chatCommand;if(cmd==='ai')openChatAi();else if(cmd==='adult')openAdultImageSearch();else if(cmd==='sp'&&!el('hck-sp-overlay'))openSp();else if(cmd==='image')openImageSearch();}));
     el('hck-send-sound').onclick=()=>{sendSoundEnabled=!sendSoundEnabled;try{localStorage.setItem('hck_send_sound',sendSoundEnabled?'1':'0')}catch{}paintSendSoundButton();if(sendSoundEnabled)prepareSendSound()};
-    el('hck-body').addEventListener('scroll', event => {const body=event.currentTarget;if(body.scrollTop<=60 && body.scrollHeight>body.clientHeight+8 && state.archiveHasMore && !state.archiveLoadingOlder)void loadOlder();},{passive:true});
+    el('hck-body').addEventListener('scroll', event => {el('hck-body')?.querySelectorAll('.hck-samar-actions:not([hidden])').forEach(menu=>positionSamarActions(menu.closest('.hck-msg'),menu));const body=event.currentTarget;if(body.scrollTop<=60 && body.scrollHeight>body.clientHeight+8 && state.archiveHasMore && !state.archiveLoadingOlder)void loadOlder();},{passive:true});
     el('hck-close').onclick = close;
     el('hck-archive-search').onclick = openArchiveSearch;
     // [CHAT-OPTIONS v8.62.0] أزرار الترويسة — ربط مباشر + مستمع على الحاوية
