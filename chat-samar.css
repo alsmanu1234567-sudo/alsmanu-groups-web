@@ -1,4 +1,4 @@
-/* سَمَر: تصميم المحادثة فقط؛ القوائم تتبع مظهر التطبيق. */
+/* سَمَر: تصميم المحادثات وقائمتها عند اختيار سَمَر فقط. */
 html[data-chat-design^="samar"] {
   --sm-accent:#4de3c4;
   --sm-font:16px;
@@ -39,13 +39,15 @@ html[data-chat-design="samar-light"] {
   --sm-wall:none;
   --sm-wash:linear-gradient(#f6fcff50,#dbedfa3b);
 }
-html[data-chat-design^="samar"] :is(#hck-bg,#ch-sheet,#hck-member,#hck-group,#hck-chatopts,.hck-sticker-editor) {
+html[data-chat-design^="samar"] :is(#hck-bg,.ch-wrap,#ch-sheet,#hck-member,#hck-group,#hck-chatopts,.hck-sticker-editor),
+html:root[data-chat-design^="samar"] body.chat-home :is(.hdr,.srch,.tabs,.container,.bot-drawer,.wa-action-scrim) {
   --bg:var(--sm-paper);--paper:var(--sm-paper);--card:var(--sm-surface);--card2:var(--sm-raised);--line:var(--sm-rule);
   --txt:var(--sm-ink);--mut:var(--sm-mute);--acc:var(--sm-accent);--accD:var(--sm-contrast);--ok:var(--sm-focus);
   --ink:var(--sm-paper);--bone:var(--sm-ink);--smoke:var(--sm-mute);--acid:var(--sm-focus);--blood:var(--sm-focus);--blood-2:var(--sm-own);
   --warn:#efbc77;--del:#f56e7c; color-scheme:dark;
 }
-html[data-chat-design="samar-light"] :is(#hck-bg,#ch-sheet,#hck-member,#hck-group,#hck-chatopts,.hck-sticker-editor) {color-scheme:light;--del:#b82a45;--warn:#915318}
+html[data-chat-design="samar-light"] :is(#hck-bg,.ch-wrap,#ch-sheet,#hck-member,#hck-group,#hck-chatopts,.hck-sticker-editor),
+html:root[data-chat-design="samar-light"] body.chat-home :is(.hdr,.srch,.tabs,.container,.bot-drawer,.wa-action-scrim) {color-scheme:light;--del:#b82a45;--warn:#915318}
 html[data-chat-design^="samar"] body #hck-bg {
   background:var(--sm-paper);color:var(--sm-ink);direction:rtl;isolation:isolate;height:100dvh;font-family:inherit;
   box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
@@ -108,6 +110,33 @@ html[data-chat-design^="samar"] #hck-bg :is(.hck-img-panel,.hck-sticker-shelf>se
 html[data-chat-design^="samar"] #hck-bg :is(.hck-edit-dialog,.hck-img-panel,.hck-attach,.hck-vdraft) :is(button,input,select,textarea){border-color:var(--line);background:var(--card2);color:var(--txt)}
 html[data-chat-design^="samar"] #hck-bg :is(.hck-edit-dialog [data-edit-save],.hck-vdraft [data-voice-send],.hck-img-form button){background:var(--acc);color:var(--accD)}
 html[data-chat-design^="samar"] #hck-bg button:focus-visible{outline:2px solid var(--sm-focus);outline-offset:2px}
+/* قائمة الشات، مع الاحتفاظ بالتنقل والفلاتر الفعلية */
+html:root[data-chat-design^="samar"] body.chat-home,
+html:root[data-chat-design^="samar"] body.chat-home :is(.hdr,.tabs,#view,.ch-wrap.wa-chat-list),
+html[data-chat-design^="samar"] .ch-wrap:not(.wa-chat-list){background:var(--sm-surface);color:var(--sm-ink);border-color:var(--sm-rule)}
+html:root[data-chat-design^="samar"] body.chat-home :is(.hdr h1,.bot-menu-button,.tabs .tab),
+html[data-chat-design^="samar"] .ch-wrap .ch-head .tt b{color:var(--sm-ink)}
+html:root[data-chat-design^="samar"] body.chat-home .srch input,
+html[data-chat-design^="samar"] .ch-wrap .ch-find{border:1px solid var(--sm-rule);border-radius:15px;background:var(--sm-raised);color:var(--sm-ink);box-shadow:none}
+html[data-chat-design^="samar"] .ch-wrap .wa-filters button,
+html:root[data-chat-design^="samar"] body.chat-home .wa-filters button{background:var(--sm-raised);color:var(--sm-soft);border:1px solid transparent;box-shadow:none}
+html[data-chat-design^="samar"] .ch-wrap .wa-filters button[aria-pressed=true],
+html:root[data-chat-design^="samar"] body.chat-home .wa-filters button[aria-pressed=true],
+html:root[data-chat-design^="samar"] body.chat-home :is(.wa-fab,.gl-status span){background:var(--sm-accent);color:var(--sm-contrast);border-color:transparent}
+html:root[data-chat-design^="samar"] body.chat-home .tabs .tab.act .tab-icon{background:var(--sm-selected);color:var(--sm-focus)}
+html:root[data-chat-design^="samar"] body.chat-home .tabs .tab-icon{color:var(--sm-soft)}
+html:root[data-chat-design^="samar"] body .ch-wrap .ch-list{gap:3px}
+html:root[data-chat-design^="samar"] body .ch-wrap .ch-row,
+html:root[data-chat-design^="samar"] body.chat-home .gl-row{border-radius:15px;border:1px solid transparent;box-shadow:none;transform:none;background:transparent;color:var(--sm-ink)}
+html:root[data-chat-design^="samar"] body .ch-wrap .ch-row:hover,
+html:root[data-chat-design^="samar"] body.chat-home .gl-row:hover{background:var(--sm-raised);transform:none}
+html:root[data-chat-design^="samar"] body .ch-wrap .ch-row:is(.selected,[aria-current=true]){background:var(--sm-selected);border-color:var(--sm-tint)}
+html:root[data-chat-design^="samar"] body .ch-wrap .ch-av,
+html:root[data-chat-design^="samar"] body.chat-home .gl-avatar{border:0;border-radius:50%;color:var(--sm-focus);background:var(--sm-raised);box-shadow:none}
+html:root[data-chat-design^="samar"] body .ch-wrap .ch-top b,
+html:root[data-chat-design^="samar"] body.chat-home .gl-main b{font-size:16px;font-weight:600;color:var(--sm-ink)}
+html:root[data-chat-design^="samar"] body .ch-wrap :is(.ch-time,.ch-prev,.ch-num,.ch-empty),
+html:root[data-chat-design^="samar"] body.chat-home .gl-main :is(small,time){color:var(--sm-mute);font-family:inherit}
 /* واجهة الهاتف: يظل الرأس وشريط الكتابة ظاهرين أثناء تمرير الرسائل. */
 html[data-chat-design^="samar"] body #hck-bg::before{top:calc(103px - 16dvh)}
 html[data-chat-design^="samar"] #hck-bg .hck-layer{min-width:0;min-height:0;width:100%;margin-inline:auto}
@@ -133,3 +162,25 @@ html[data-chat-design^="samar"] #hck-bg .hck-row .hck-compose-action{width:50px;
 
 /* مؤشرات القراءة زرقاء كما في بقية أشكال المحادثة. */
 html[data-chat-design^="samar"] #hck-bg .me .hck-meta .hck-ticks:is(.read,.played){color:#72d6ff;text-shadow:none}
+
+/* تطبيق ألوان سَمَر على القوائم والتنقل مع الإبقاء على الدردشات والمجموعات منفصلة. */
+html:root[data-chat-design^="samar"] body.chat-home :is(.container,#view,.gl-wrap,.ch-wrap.wa-chat-list){background:var(--sm-surface);color:var(--sm-ink)}
+html:root[data-chat-design^="samar"] body.chat-home :is(.gl-row,.ch-row){min-height:73px;padding:10px 12px;gap:12px}
+html:root[data-chat-design^="samar"] body.chat-home :is(.gl-main b,.ch-top b){font-size:15.5px}
+html:root[data-chat-design^="samar"] body.chat-home :is(.tabs,.hdr){border-color:var(--sm-rule);box-shadow:none}
+html:root[data-chat-design^="samar"] body.chat-home :is(.gl-avatar,.ch-av){width:49px;height:49px}
+html[data-chat-design^="samar"] #hck-bg .hck-head #hck-close{order:-1;font-size:0}
+html[data-chat-design^="samar"] #hck-bg .hck-head #hck-close::before{content:'→';font-size:25px;line-height:1}
+html[data-chat-design^="samar"] #hck-bg .hck-head #hck-state{font-size:0;padding:0;width:8px;height:8px;min-width:8px}
+html[data-chat-design^="samar"] #hck-bg .hck-head #hck-state span{display:none}
+html[data-chat-design^="samar"] #hck-bg .hck-command-bar{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:0 0 8px;direction:rtl}
+html[data-chat-design^="samar"] #hck-bg .hck-command-bar::-webkit-scrollbar{display:none}
+html[data-chat-design^="samar"] #hck-bg .hck-command-bar button{flex:none;border:1px solid var(--sm-rule);border-radius:18px;padding:5px 12px;background:var(--sm-surface);color:var(--sm-focus);font-family:inherit;font-size:12px;font-weight:600;line-height:1.4;cursor:pointer}
+html[data-chat-design^="samar"] #hck-bg .hck-command-bar button:focus-visible{outline:2px solid var(--sm-focus);outline-offset:2px}
+
+html[data-chat-design^="samar"] #hck-bg .hck-row .hck-inline-mic.hck-compose-tool{display:grid}
+html[data-chat-design^="samar"] #hck-bg .hck-action-slot #hck-mic{display:none}
+html[data-chat-design^="samar"] #hck-bg .hck-row .hck-action-slot #hck-send[hidden]{display:grid!important}
+html[data-chat-design^="samar"] #hck-bg .hck-command-bar button{direction:ltr;unicode-bidi:isolate}
+
+html[data-chat-design^="samar"] #hck-bg .hck-row .hck-action-slot #hck-send{padding:13px}

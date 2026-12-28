@@ -181,6 +181,8 @@
     border-right:2px solid var(--acid);background:#0b1a08;color:#c9d8c9;font-size:11px}
   .hck-reply.on{display:flex}.hck-reply span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hck-reply button{width:26px;height:26px;border:0;border-radius:6px;background:#ffffff12;color:#eee;cursor:pointer}
+  .hck-command-bar{display:none}
+  #hck-bg .hck-row .hck-inline-mic.hck-compose-tool{display:none}
   .hck-row{display:flex;align-items:flex-end;gap:7px}
   .hck-attach{box-sizing:border-box;position:absolute;bottom:100%;right:10px;width:min(310px,calc(100vw - 24px));padding:8px;display:grid;gap:4px;background:var(--card,#251e21);border:1px solid var(--line,#78675a);border-radius:17px;box-shadow:0 12px 36px #0009;z-index:20}.hck-attach[hidden]{display:none}.hck-attach button{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:0;border-radius:11px;color:var(--txt,#fff);background:transparent;text-align:right;font:inherit;cursor:pointer}.hck-attach button:hover,.hck-attach button:focus-visible{background:var(--card2,#443b38)}.hck-attach button span{width:31px;height:31px;display:grid;place-items:center;border-radius:10px;background:var(--card2,#443b38);color:var(--acc,#efd090);font-weight:800}.hck-attach button b{font-size:13px}.hck-attach button small{display:block;color:var(--mut,#bbb);font-size:10px}.hck-sticker-sound{display:block;margin:7px 0 0;border:1px solid var(--line,#78675a);border-radius:10px;background:var(--card2,#443b38);color:var(--txt,#fff);padding:7px 10px;font:inherit;cursor:pointer}
 
@@ -1629,7 +1631,7 @@
       try {
         const out = await api('/api/wa/chat/group/action', { jid: state.jid, action: isName ? 'subject' : 'description', phoneNumber: state.phoneNumber, subject: String(value), description: String(value) });
         sheetMsg(out.message || '✅ تم', 'ok', 'hck-group-msg');
-        if (isName) { state.name = String(value).trim(); const title = q('#hck-title b'); if (title) title.textContent = state.name; }
+        if (isName) { state.name = String(value).trim(); const title = el('hck-title'); if (title) title.textContent = state.name; }
       } catch (error) { sheetMsg('❌ ' + error.message, 'err', 'hck-group-msg'); }
       finally { button.disabled = false; }
     }
@@ -2042,7 +2044,7 @@
       if (out.group) {
         state.name = out.group.name || state.name;
         state.phoneNumber = out.group.phoneNumber || state.phoneNumber;
-        const title = q('#hck-title b');
+        const title = el('hck-title');
         if (title) title.textContent = state.name || 'المحادثة';
       }
       mergeReceipts(out.receipts);
@@ -2192,20 +2194,22 @@
   }
 
   let imageCommandTimer=null;
-  function activateImageCommand(){
+  function activateImageCommand(forceShort=false){
     const input=el('hck-in');if(!input || !state.jid || el('hck-image-overlay') || el('hck-adult-overlay'))return false;
     const value=input.value,cursor=input.selectionStart??value.length;
     // Some Arabic keyboards insert direction marks or put the slash after the word.
-    const re=/(^|\s)(?:\/[\u200e\u200f\u061c]*(?:صور|سكس)|(?:صور|سكس)[\u200e\u200f\u061c]*\/)(?=$|[\s\u200e\u200f\u061c])/gu;
+    const re=/(^|\s)(?:\/[\u200e\u200f\u061c]*(?:صورة|صور|سكس)|(?:صورة|صور|سكس)[\u200e\u200f\u061c]*\/)(?=$|[\s\u200e\u200f\u061c])/gu;
     let chosen=null,match;while((match=re.exec(value))){const start=match.index+match[1].length,end=match.index+match[0].length;if(end<=cursor && /^[\s\u200e\u200f\u061c]*$/u.test(value.slice(end,cursor)))chosen={start,end};}
     if(!chosen)return false;
+    // لا نفتحه في منتصف كتابة /صورة عندما نصل مؤقتاً إلى /صور.
+    if(!forceShort && /^\/صور$/u.test(value.slice(chosen.start,chosen.end)) && chosen.end===value.length){scheduleImageCommand(700);return false;}
     const adult=value.slice(chosen.start,chosen.end).includes('سكس');input.value=value.slice(0,chosen.start)+value.slice(chosen.end);syncComposer();
     const next=Math.max(chosen.start,cursor-(chosen.end-chosen.start));input.setSelectionRange(next,next);
     if(adult)openAdultImageSearch();else openImageSearch();return true;
   }
   function scheduleImageCommand(delay=0){
     clearTimeout(imageCommandTimer);const epoch=state.scopeEpoch,field=el('hck-in');
-    imageCommandTimer=setTimeout(()=>{imageCommandTimer=null;if(epoch===state.scopeEpoch && field===el('hck-in')&&!activateSpCommand())activateImageCommand();},delay);
+    imageCommandTimer=setTimeout(()=>{imageCommandTimer=null;if(epoch===state.scopeEpoch && field===el('hck-in')&&!activateSpCommand())activateImageCommand(true);},delay);
   }
   let imageSearchGeneration=0,imageSearchState=null;
   function closeImageSearch(){imageSearchGeneration++;imageSearchState=null;const overlay=el('hck-image-overlay');if(overlay)overlay.remove();}
@@ -2924,11 +2928,14 @@
           <button type="button" data-attach="video"><span>▷</span><b>فيديو</b></button>
           <button type="button" data-attach="sound-sticker"><span>♫</span><div><b>ملصق بصوت</b><small>صورة أو فيديو مع صوت حتى 15 ثانية</small></div></button>
           <button type="button" data-attach="document"><span>▤</span><b>ملف</b></button>
+        </div><div class="hck-command-bar" role="group" aria-label="أوامر المحادثة">
+          <button type="button" data-chat-command="ai">/ai</button><button type="button" data-chat-command="adult">/سكس</button><button type="button" data-chat-command="sp">/sp</button><button type="button" data-chat-command="image">/صورة</button>
         </div><div class="hck-row">
           <div class="hck-compose-box">
             <button type="button" class="hck-compose-tool" id="hck-open-stickers" title="الملصقات" aria-expanded="false" aria-label="فتح الملصقات المحفوظة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9a6 6 0 0 1 6 6v4.5a4 4 0 0 1-1.2 2.8l-3.5 3.5A4 4 0 0 1 13.5 21H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z"/><path d="M14 20v-3a3 3 0 0 1 3-3h3M8 9h.01M15 9h.01M8 13c1.2 1.7 3.8 1.7 5 0"/></svg></button>
             <textarea class="hck-in" id="hck-in" rows="1" dir="auto" placeholder="رسالة" aria-label="اكتب رسالة" title="Enter لسطر جديد، واضغط إرسال لإرسال الرسالة"></textarea>
             <button type="button" class="hck-compose-tool" id="hck-pic" title="المرفقات" aria-label="المرفقات" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5 12.1 20.4a5.5 5.5 0 0 1-7.8-7.8l8.9-8.9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.9 1.9 0 0 1-2.7-2.7l8.3-8.3"/></svg></button>
+            <button type="button" class="hck-compose-tool hck-inline-mic" id="hck-inline-mic" title="رسالة صوتية" aria-label="فتح استوديو الصوت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-3 0h6"/></svg></button>
             <button type="button" class="hck-compose-tool" id="hck-camera" title="التقاط صورة" aria-label="التقاط صورة بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
           </div>
           <div class="hck-action-slot">
@@ -2942,6 +2949,7 @@
     </div>`;
     document.body.appendChild(bg);
     bg.addEventListener('pointerdown',prepareSendSound,{passive:true});bg.addEventListener('keydown',prepareSendSound);paintSendSoundButton();
+    bg.querySelectorAll('[data-chat-command]').forEach(button=>button.addEventListener('click',()=>{if(!state.jid)return;const cmd=button.dataset.chatCommand;if(cmd==='ai')openChatAi();else if(cmd==='adult')openAdultImageSearch();else if(cmd==='sp'&&!el('hck-sp-overlay'))openSp();else if(cmd==='image')openImageSearch();}));
     el('hck-send-sound').onclick=()=>{sendSoundEnabled=!sendSoundEnabled;try{localStorage.setItem('hck_send_sound',sendSoundEnabled?'1':'0')}catch{}paintSendSoundButton();if(sendSoundEnabled)prepareSendSound()};
     el('hck-body').addEventListener('scroll', event => {const body=event.currentTarget;if(body.scrollTop<=60 && body.scrollHeight>body.clientHeight+8 && state.archiveHasMore && !state.archiveLoadingOlder)void loadOlder();},{passive:true});
     el('hck-close').onclick = close;
@@ -2992,6 +3000,7 @@
       for(let i=0;i<files.length;i++){if(epoch!==state.scopeEpoch || !(await uploadFile(files[i],attachmentKind==='document'?'document':'')))break;if(i<files.length-1)await new Promise(resolve=>setTimeout(resolve,800));}
     };
     el('hck-mic').onclick = openVoiceDraft;
+    el('hck-inline-mic').onclick = openVoiceDraft;
     wireCurtain();
     // [EMPTY-BUBBLE v8.94.1] مفتاح إظهار الأحداث المخفية
     el('hck-showhidden') && (el('hck-showhidden').onclick = () => {
@@ -3093,7 +3102,7 @@
     state.cursor = 0;
     state.lastEventAt = Date.now();
     state.pending.clear();
-    const title = q('#hck-title b');
+    const title = el('hck-title');
     if (title) title.textContent = state.name || 'المحادثة';
     paintTyping();
     if(isDirect){void subscribePresence();state.presenceTimer=setInterval(()=>{paintTyping();if(!document.hidden && Date.now()-state.lastPresenceSubscribe>=45000)void subscribePresence();},10000);}
