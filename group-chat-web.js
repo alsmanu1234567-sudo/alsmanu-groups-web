@@ -132,8 +132,6 @@
   .hck-txt{font-size:14px;line-height:1.62;color:#f6efec;word-break:break-word;white-space:pre-wrap}
   .hck-rep{margin-bottom:6px;padding:5px 8px;border-right:2px solid var(--acid);border-radius:4px;background:#00000055;
     color:#b9c9bb;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .hck-kind{display:inline-flex;align-items:center;gap:5px;margin-bottom:5px;padding:3px 7px;border-radius:4px;
-    border:1px solid #ff203855;background:#2a030c;color:#ffb3bd;font-family:ui-monospace,monospace;font-size:10px;font-weight:900}
   .hck-meta{display:flex;align-items:center;gap:7px;margin-top:6px;font-family:ui-monospace,monospace;font-size:9.5px;
     color:#9d7f86;direction:ltr}
   .hck-meta .hck-ticks{margin-left:auto;display:inline-flex;align-items:center;gap:3px;font-size:11px;letter-spacing:-1.5px;color:#9d7f86}
@@ -616,7 +614,7 @@
     }).join('');
     const duration = Number(m.seconds) > 0 ? voiceTime(m.seconds) : '--:--';
     return `<div class="hck-voice" data-voice-id="${esc(m.id)}" role="group" aria-label="مشغّل رسالة صوتية">
-      <div class="hck-voice-top"><span class="hck-voice-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm-6-4a6 6 0 0 0 12 0M12 17v3m-3 0h6"/></svg></span><span class="hck-voice-name">${m.type === 'ptt' ? 'رسالة صوتية' : 'مقطع صوتي'}<small>صوت</small></span><button class="hck-voice-mute" type="button" aria-label="كتم الصوت" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm12-1c1.5 1 2.3 2.2 2.3 4s-.8 3-2.3 4"/></svg></button><button class="hck-voice-speed" type="button" aria-label="سرعة التشغيل">1×</button></div>
+      <div class="hck-voice-top"><span class="hck-voice-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm-6-4a6 6 0 0 0 12 0M12 17v3m-3 0h6"/></svg></span><span class="hck-voice-name" aria-hidden="true"></span><button class="hck-voice-mute" type="button" aria-label="كتم الصوت" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm12-1c1.5 1 2.3 2.2 2.3 4s-.8 3-2.3 4"/></svg></button><button class="hck-voice-speed" type="button" aria-label="سرعة التشغيل">1×</button></div>
       <div class="hck-voice-controls"><button class="hck-voice-play" type="button" aria-label="تشغيل الرسالة الصوتية"><svg class="hck-voice-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.3v13.4L19 12z"/></svg><svg class="hck-voice-pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg></button>
        <div class="hck-voice-content"><div class="hck-voice-wave"><div class="hck-voice-bars" aria-hidden="true">${bars}</div><input class="hck-voice-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="موضع تشغيل الصوت"></div><div class="hck-voice-times"><span class="hck-voice-elapsed">0:00</span><span class="hck-voice-duration">${duration}</span></div></div>
       </div><div class="hck-voice-bottom"><div class="hck-voice-status" role="status">اضغط للتشغيل</div><button type="button" class="hck-voice-download" aria-label="تنزيل الصوت إلى الجهاز" title="تنزيل الصوت إلى جهازك"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 18v2h14v-2"/></svg><span>تنزيل</span></button></div>${transcriptMarkup(m)}</div>`;
@@ -829,7 +827,6 @@
   // masquerade as working WhatsApp actions in this client.
   function richBlock(m) {
     const r=m.rich;if(!r || typeof r!=='object' || r.kind==='response')return '';
-    const labels={interactive:'رسالة تفاعلية',poll:'تصويت',contact:'جهة اتصال',location:'موقع',event:'مناسبة',product:'منتج',album:'ألبوم',invite:'دعوة مجموعة',phone:'الهاتف'};
     const cut=(v,n=1000)=>String(typeof v==='string'?v:'').slice(0,n);
     const section=(x,card=false)=>{
       const title=cut(x?.title,200),text=cut(x?.text,3500),footer=cut(x?.footer,200);
@@ -838,13 +835,12 @@
       return `${x?.hasImage?'<div class="hck-rich-image">▧ صورة مرفقة · المعاينة غير متاحة</div>':''}${title?`<div class="hck-rich-title">${esc(title)}</div>`:''}${text && (card||text!==m.text)?`<div class="hck-rich-text">${esc(text)}</div>`:''}${items.map(item=>`<div class="hck-rich-item">${esc(cut(item,300))}</div>`).join('')}${footer?`<div class="hck-rich-footer">${esc(footer)}</div>`:''}${buttons.map(b=>`<div class="hck-rich-button"><span>${esc(cut(b?.label,120))}</span><small>${esc(cut(b?.kind,30))}</small>${Array.isArray(b?.options)&&b.options.length?`<div class="hck-rich-options">${b.options.slice(0,20).map(o=>`<span>· ${esc(cut(o,100))}</span>`).join('')}</div>`:''}</div>`).join('')}`;
     };
     const cards=Array.isArray(r.cards)?r.cards.slice(0,10):[];
-    return `<div class="hck-rich" dir="auto"><div class="hck-rich-label">${esc(labels[r.kind]||'رسالة')}</div>${section(r)}${cards.length?`<div class="hck-rich-cards">${cards.map(card=>`<div class="hck-rich-card">${section(card,true)}</div>`).join('')}</div>`:''}${r.kind==='interactive'||r.kind==='poll'?'<div class="hck-rich-note">للعرض فقط · التفاعل من واتساب</div>':''}</div>`;
+    return `<div class="hck-rich" dir="auto">${section(r)}${cards.length?`<div class="hck-rich-cards">${cards.map(card=>`<div class="hck-rich-card">${section(card,true)}</div>`).join('')}</div>`:''}${r.kind==='interactive'||r.kind==='poll'?'<div class="hck-rich-note">للعرض فقط · التفاعل من واتساب</div>':''}</div>`;
   }
   function bubble(m) {
     const mine = m.fromMe ? ' me' : '';
     const revoked = Boolean(m.revoked);
     const edited = Boolean(m.edited);
-    const kind = (m.type && m.type !== 'text' && !isAudio(m)) ? `<div class="hck-kind">◈ ${esc(labelOf(m))}${m.seconds ? ' · ' + esc(m.seconds) + 'ث' : ''}</div>` : '';
     const reply = m.replyTo ? `<div class="hck-rep">↩ ${esc(m.replyPreview || m.replyTo)}</div>` : '';
     // [EDIT v8.59.1] النص الجديد فوق، والنص القديم تحته في نفس الرسالة
     const original = edited && m.originalText && m.originalText !== m.text
@@ -884,8 +880,10 @@
     const editBtn = (m.fromMe && !revoked)
       ? `<button type="button" class="hck-rbtn hck-edit-button" data-editbtn="${esc(m.id)}" title="تعديل الرسالة" aria-label="تعديل الرسالة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4"/></svg></button>`
       : '';
+    const avatar=m.fromMe && String(document.documentElement.dataset.chatDesign||'').startsWith('modern') ? '' : profileCircle(m);
+    const headline=avatar||who||reply?`<div class="hck-headline">${avatar}<div style="flex:1;min-width:0">${who}${reply}</div></div>`:'';
     return `<article class="hck-msg${mine}${m.pending ? ' pending' : ''}${revoked ? ' revoked' : ''}" data-id="${esc(m.id)}" data-preview="${esc((m.text || labelOf(m) || '').slice(0, 110))}">
-      <div class="hck-headline">${m.fromMe && String(document.documentElement.dataset.chatDesign||'').startsWith('modern') ? '' : profileCircle(m)}<div style="flex:1;min-width:0">${who}${reply}${kind}</div></div>
+      ${headline}
       ${text}${translated}${fallbackText}${deletedLine}${mediaBlock(m)}${richBlock(m)}${revoked ? '' : reactionsBlock(m)}
       <div class="hck-meta"><span>${esc(m.time || nowTime())}</span>${editedTag}${dl}${aiBtn}${editBtn}${reactBtn}${ticksFor(m)}</div>
     </article>`;
