@@ -2116,6 +2116,56 @@
     const match=String(input.value||'').match(/^\s*\/ai(?:\s+([\s\S]*))?\s*$/i);if(!match)return false;
     input.value='';syncComposer();openChatAi(null,false,(match[1]||'').trim());return true;
   }
+  // /sp is a foreground, sequential task: closing/changing the chat stops new requests.
+  let spTask=null;
+  function closeSp(){if(spTask){spTask.stopped=true;spTask.wake?.();spTask=null}el('hck-sp-overlay')?.remove()}
+  function activateSpCommand(){
+    const input=el('hck-in');if(!input||!state.jid)return false;
+    if(!/^\s*\/sp\s*$/i.test(input.value||''))return false;
+    input.value='';syncComposer();if(!el('hck-sp-overlay'))openSp();return true;
+  }
+  function openSp(){
+    const epoch=state.scopeEpoch,jid=state.jid,source=state.sourceNumberId,overlay=document.createElement('div');
+    overlay.id='hck-sp-overlay';overlay.setAttribute('dir','rtl');
+    overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px';
+    overlay.innerHTML=`<section role="dialog" aria-modal="true" aria-label="تكرار رسالة" style="box-sizing:border-box;background:#17242b;color:#fff;border:1px solid #41545a;border-radius:16px;padding:18px;width:min(100%,430px);max-height:90dvh;overflow:auto;font:16px sans-serif"><h3 style="margin:0 0 12px">تكرار رسالة</h3><form data-form style="display:grid;gap:12px"><label>الرسالة<textarea data-text required maxlength="3500" rows="3" style="display:block;box-sizing:border-box;width:100%;margin-top:5px;padding:9px;border-radius:8px"></textarea></label><label>العدد (1–50)<input data-count type="number" min="1" max="50" value="3" required style="display:block;width:100%;box-sizing:border-box;padding:9px"></label><label>الفاصل بين الرسائل<select data-speed style="display:block;width:100%;padding:9px"><option value="5000">5 ثوانٍ</option><option value="3000">3 ثوانٍ</option><option value="2000" selected>ثانيتان</option><option value="1000">ثانية واحدة (الأسرع)</option></select></label><label>عند فشل الإرسال<select data-failure style="display:block;width:100%;padding:9px"><option value="stop">أوقف العملية</option><option value="ask">اسألني قبل متابعة الباقي</option></select></label><div style="display:flex;gap:8px"><button type="submit">متابعة</button><button type="button" data-cancel>إلغاء</button></div></form><div data-consent hidden><p data-recipient></p><p>هل الطرف المستلم موافق على تكرار هذه الرسالة؟ تأكيدك إقرار منك، ولا يتحقق من الطرف الآخر.</p><button type="button" data-yes>تم</button> <button type="button" data-no>لا</button></div><div data-running hidden><p data-status role="status"></p><p style="font-size:13px">إغلاق المحادثة أو الصفحة يوقف الطلبات الجديدة. الطلب الجاري قد يكتمل.</p><button type="button" data-faster>زيادة السرعة</button> <button type="button" data-stop>إيقاف</button> <button type="button" data-resume hidden>متابعة الباقي</button> <button type="button" data-close hidden>إغلاق</button></div></section>`;
+    el('hck-bg').appendChild(overlay);
+    const $=s=>overlay.querySelector(s), form=$('[data-form]'),consent=$('[data-consent]'),running=$('[data-running]'),status=$('[data-status]');
+    const alive=()=>state.scopeEpoch===epoch&&state.jid===jid&&state.sourceNumberId===source&&overlay.isConnected;
+    const task={stopped:false,wake:null,delay:2000,paused:false,failures:0};spTask=task;
+    $('[data-cancel]').onclick=closeSp;$('[data-no]').onclick=closeSp;
+    form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity())return;form.hidden=true;consent.hidden=false;$('[data-recipient]').textContent='المحادثة: '+(state.name||jid);};
+    const finish=message=>{if(!alive())return;status.textContent=message;$('[data-stop]').hidden=true;$('[data-faster]').hidden=true;$('[data-resume]').hidden=true;$('[data-close]').hidden=false;};
+    $('[data-close]').onclick=closeSp;
+    $('[data-stop]').onclick=()=>{task.stopped=true;task.wake?.();finish('تم إيقاف إرسال الطلبات الجديدة؛ قد يكتمل طلب جارٍ.');};
+    $('[data-faster]').onclick=()=>{task.delay=Math.max(1000,task.delay-1000);status.textContent='الفاصل الآن '+(task.delay/1000)+' ثانية؛ لن يقل عن ثانية.';task.wake?.();};
+    $('[data-resume]').onclick=()=>{task.paused=false;$('[data-resume]').hidden=true;task.wake?.();};
+    const wait=ms=>new Promise(resolve=>{let timer=setTimeout(done,ms);function done(){clearTimeout(timer);if(task.wake===done)task.wake=null;resolve()}task.wake=done});
+    $('[data-yes]').onclick=async()=>{
+      if(!alive()||task.started)return;task.started=true;consent.hidden=true;running.hidden=false;
+      const text=$('[data-text]').value.trim(),count=Number($('[data-count]').value),failure=$('[data-failure]').value;
+      task.delay=Number($('[data-speed]').value);if(!text||!Number.isInteger(count)||count<1||count>50){finish('بيانات غير صالحة.');return}
+      for(let i=0;i<count&&alive()&&!task.stopped;i++){
+        status.textContent='جارٍ تنفيذ الطلب '+(i+1)+' من '+count+'…';
+        try{
+          const out=await api('/api/wa/chat/spam',{jid,text,count:1,delayMs:1000});
+          if(!alive()||task.stopped)return;
+          if(out.sent!==1||out.errors?.length)throw Error('لم يُؤكَّد الإرسال');task.failures=0;
+        }catch(error){
+          if(!alive()||task.stopped)return;task.failures++;
+          const warning='تعذّر تأكيد الإرسال؛ قد تكون الرسالة وصلت. راجع الشات قبل أي متابعة. '+String(error.message||'');
+          if(failure==='stop'||task.failures>=2||i===count-1){finish(warning+' توقفت العملية.');return}
+          task.paused=true;status.textContent=warning+' يمكنك متابعة بقية الطلبات دون إعادة هذا الطلب.';$('[data-resume]').hidden=false;
+          while(task.paused&&!task.stopped&&alive())await wait(60000);
+          if(task.stopped||!alive())return;
+        }
+        if(i<count-1){const started=Date.now();while(alive()&&!task.stopped&&Date.now()-started<task.delay)await wait(Math.max(1,task.delay-(Date.now()-started)))}
+      }
+      if(alive()&&!task.stopped){finish('انتهت العملية. تحقق من حالة الرسائل في الشات.');setTimeout(()=>{if(alive())catchUp()},900)}
+    };
+    overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeSp()}});$('[data-text]').focus();
+  }
+
   let imageCommandTimer=null;
   function activateImageCommand(){
     const input=el('hck-in');if(!input || !state.jid || el('hck-image-overlay') || el('hck-adult-overlay'))return false;
@@ -2130,7 +2180,7 @@
   }
   function scheduleImageCommand(delay=0){
     clearTimeout(imageCommandTimer);const epoch=state.scopeEpoch,field=el('hck-in');
-    imageCommandTimer=setTimeout(()=>{imageCommandTimer=null;if(epoch===state.scopeEpoch && field===el('hck-in'))activateImageCommand();},delay);
+    imageCommandTimer=setTimeout(()=>{imageCommandTimer=null;if(epoch===state.scopeEpoch && field===el('hck-in')&&!activateSpCommand())activateImageCommand();},delay);
   }
   let imageSearchGeneration=0,imageSearchState=null;
   function closeImageSearch(){imageSearchGeneration++;imageSearchState=null;const overlay=el('hck-image-overlay');if(overlay)overlay.remove();}
@@ -2320,7 +2370,7 @@
     const epoch=state.scopeEpoch;
     const input = el('hck-in');
     // Never send the command as a chat message if an IME delayed its input event.
-    if(activateAiCommand()||activateImageCommand())return;
+    if(activateSpCommand()||activateAiCommand()||activateImageCommand())return;
     const original = (input?.value || '').trim();
     if (!original) return;
     const selected=state.mentionSelected.slice(),prepared=prepareMentions(original),text=prepared.wire,mentions=prepared.ids;
@@ -2931,15 +2981,15 @@
       node.style.height = Math.min(120, node.scrollHeight) + 'px';
       // [TYPING v8.63.0] إبلاغ واتساب أنك تكتب ⇒ يظهر «يكتب…» للطرف الآخر
       notifyTyping(String(node.value || '').trim().length > 0);
-      if(event.isComposing)scheduleImageCommand(650);else {clearTimeout(imageCommandTimer);if(!activateAiCommand())activateImageCommand();}
+      if(event.isComposing)scheduleImageCommand(650);else {clearTimeout(imageCommandTimer);if(!activateSpCommand()&&!activateAiCommand())activateImageCommand();}
       syncComposer();
       updateSavedReplies();void updateMentions();
     });
     // Android input methods can delay or omit the final non-composing input.
-    el('hck-in').addEventListener('compositionend',()=>{syncComposer();setTimeout(()=>{if(!activateAiCommand())scheduleImageCommand(0)},0)});
-    el('hck-in').addEventListener('change',()=>{syncComposer();scheduleImageCommand(0)});
+    el('hck-in').addEventListener('compositionend',()=>{syncComposer();setTimeout(()=>{if(!activateSpCommand()&&!activateAiCommand())scheduleImageCommand(0)},0)});
+    el('hck-in').addEventListener('change',()=>{syncComposer();if(!activateSpCommand())scheduleImageCommand(0)});
     el('hck-in').addEventListener('click', ()=>{renderSavedReplies();renderMentions()});
-    el('hck-in').addEventListener('keyup', event=>{if(!event.isComposing&&!activateAiCommand())activateImageCommand();syncComposer();renderSavedReplies();renderMentions()});
+    el('hck-in').addEventListener('keyup', event=>{if(!event.isComposing&&!activateSpCommand()&&!activateAiCommand())activateImageCommand();syncComposer();renderSavedReplies();renderMentions()});
     el('hck-in').addEventListener('blur', () => notifyTyping(false));
     try {
       document.addEventListener('keydown', (event) => {
@@ -2999,7 +3049,7 @@
     if(state.jid && (el('hck-in')?.value?.trim() || state.rec || voiceDraft?.raw) && !window.confirm('توجد كتابة أو تسجيل غير مكتمل. هل تريد تغيير المحادثة؟'))return;
     if(!sourceNumberId){void chooseSourceAndOpen(options);return;}
     pickerGeneration+=1;document.getElementById('hck-source-picker')?.remove?.();
-    closeChatAi();clearMessageAvatars();el('hck-archive-dialog')?.remove();el('hck-readers')?.remove();closeEditDialog(true);discardVoiceDraft();closeStickerEditor();closeStickerPopup();closeStickerShelf();stopVoice();stopStickerSound();closeStream(true);stopWatchdog();state.scopeEpoch+=1;state.savedReplies=null;state.savedRepliesLoading=false;state.savedRepliesRequest++;state.mentionMembers=null;state.mentionLoading=false;state.mentionSelected=[];state.loading=false;state.sending=false;state.lpBusy=false;
+    closeSp();closeChatAi();clearMessageAvatars();el('hck-archive-dialog')?.remove();el('hck-readers')?.remove();closeEditDialog(true);discardVoiceDraft();closeStickerEditor();closeStickerPopup();closeStickerShelf();stopVoice();stopStickerSound();closeStream(true);stopWatchdog();state.scopeEpoch+=1;state.savedReplies=null;state.savedRepliesLoading=false;state.savedRepliesRequest++;state.mentionMembers=null;state.mentionLoading=false;state.mentionSelected=[];state.loading=false;state.sending=false;state.lpBusy=false;
     ensureStyle();
     build();
     closeMemberSheet();
@@ -3043,7 +3093,7 @@
     if(state.kind==='group'&&state.jid&&state.localScope&&window.SingleAccountContext?.snapshot()?.sourceNumberId===state.sourceNumberId){const scope=state.localScope,jid=state.jid,last=[...state.messages].reverse().find(m=>m?.id&&!m.pending);void window.LocalChatStore?.markGroupRead(scope,jid,last?.id||'').catch(()=>{});}
     pickerGeneration+=1;document.getElementById('hck-source-picker')?.remove?.();
     try { notifyTyping(false); } catch { }
-    closeChatAi();clearTimeout(imageCommandTimer);closeImageSearch();closeAdultImageSearch();clearMessageAvatars();closeEditDialog(true);discardVoiceDraft();closeStickerEditor();closeStickerPopup();closeStickerShelf();
+    closeSp();closeChatAi();clearTimeout(imageCommandTimer);closeImageSearch();closeAdultImageSearch();clearMessageAvatars();closeEditDialog(true);discardVoiceDraft();closeStickerEditor();closeStickerPopup();closeStickerShelf();
     stopVoice();stopStickerSound();
     el('hck-bg')?.remove?.();
     closeMemberSheet();
