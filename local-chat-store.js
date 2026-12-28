@@ -61,7 +61,7 @@
   const scope=scopeOf(input);if(!Array.isArray(chats)||chats.length>5000)throw Error('قائمة المحادثات غير صالحة');
   const whitelist=['jid','name','number','preview','fromMe','lastTs','count','archived','unreadCount','mentioned'];
   const clean=chats.map(chat=>{if(!validId(String(chat?.jid||'')))throw Error('معرّف المحادثة غير صالح');let out={};for(const k of whitelist)if(chat[k]!==undefined)out[k]=chat[k];out=JSON.parse(JSON.stringify(out,stripSecrets));if(byteSize(out)>30000)throw Error('بيانات محادثة كبيرة جداً');return out});
-  const db=await open();return transaction(db,['chats'],'readwrite',(tx,done)=>{const st=tx.objectStore('chats');for(const data of clean){const key=JSON.stringify([scope.key,data.jid]),req=st.get(key);req.onsuccess=()=>{for(const field of ['archived','unreadTracking','unreadCursor','unreadCount','unreadMention','unreadGap'])if(req.result?.data?.[field]!==undefined)data[field]=req.result.data[field];st.put({key,scope:scope.key,data,size:byteSize(data),updatedAt:Date.now()})}}done({written:clean.length})});
+  const db=await open();return transaction(db,['chats'],'readwrite',(tx,done)=>{const st=tx.objectStore('chats');for(const data of clean){const key=JSON.stringify([scope.key,data.jid]),req=st.get(key);req.onsuccess=()=>{for(const field of ['archived','favorite','unreadTracking','unreadCursor','unreadCount','unreadMention','unreadGap'])if(req.result?.data?.[field]!==undefined)data[field]=req.result.data[field];st.put({key,scope:scope.key,data,size:byteSize(data),updatedAt:Date.now()})}}done({written:clean.length})});
  }
  async function listChats(input){const scope=scopeOf(input),db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction('chats','readonly'),items=[];cursorAll(tx.objectStore('chats').index('scope'),scope.key,r=>items.push(r.data));tx.oncomplete=()=>resolve(items);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('تعذّر قراءة المحادثات'))});}
  // Counts are device-observed after the first baseline; an evicted server window
@@ -85,6 +85,10 @@
  async function markGroupRead(input,jid,latestId=''){
   const scope=scopeOf(input);jid=String(jid||'');latestId=String(latestId||'');if(!validId(jid)||(latestId&&!validId(latestId)))throw Error('معرّف المجموعة غير صالح');
   const db=await open();return transaction(db,['chats'],'readwrite',(tx,done)=>{const st=tx.objectStore('chats'),key=JSON.stringify([scope.key,jid]),req=st.get(key);req.onsuccess=()=>{const record=req.result;if(!record)return;record.data.unreadTracking=true;record.data.unreadCount=0;record.data.unreadMention=false;record.data.unreadGap=false;if(latestId)record.data.unreadCursor=latestId;record.size=byteSize(record.data);record.updatedAt=Date.now();st.put(record)};done({marked:true})});
+ }
+ async function setFavorite(input,jid,favorite){
+  const scope=scopeOf(input);jid=String(jid||'');if(!validId(jid))throw Error('معرّف المحادثة غير صالح');
+  const db=await open();return transaction(db,['chats'],'readwrite',(tx,done)=>{const st=tx.objectStore('chats'),key=JSON.stringify([scope.key,jid]),req=st.get(key);req.onsuccess=()=>{if(!req.result){tx.abort();return;}const record=req.result;record.data.favorite=!!favorite;record.size=byteSize(record.data);record.updatedAt=Date.now();st.put(record)};done({favorite:!!favorite})});
  }
  async function setArchived(input,jid,archived){
   const scope=scopeOf(input);jid=String(jid||'');if(!validId(jid))throw Error('معرّف المحادثة غير صالح');
@@ -121,5 +125,5 @@
   const targets=[...(set.has('messages')?['messages']:[]),...(set.has('chats')?['chats']:[]),...((set.has('media')||set.has('profile')||set.has('messages'))?['media']:[])],db=await open();
   return transaction(db,targets,'readwrite',(tx,done)=>{const result={deleted:0};for(const name of targets)cursorAll(tx.objectStore(name).index('scope'),scope.key,(r,c)=>{if(name!=='media'||set.has(r.kind)||(set.has('messages')&&r.kind==='media')){c.delete();result.deleted++}});done(result);});
  }
- root.LocalChatStore=Object.freeze({scopeOf,saveMessages,readMessages,saveChatList,listChats,setArchived,observeGroupUnread,markGroupRead,setMediaLimit,getMediaLimit,saveMedia,readMedia,stats,clear,requestPersistence:async()=>!!(await root.navigator?.storage?.persist?.())});
+ root.LocalChatStore=Object.freeze({scopeOf,saveMessages,readMessages,saveChatList,listChats,setArchived,setFavorite,observeGroupUnread,markGroupRead,setMediaLimit,getMediaLimit,saveMedia,readMedia,stats,clear,requestPersistence:async()=>!!(await root.navigator?.storage?.persist?.())});
 })(typeof window!=='undefined'?window:globalThis);

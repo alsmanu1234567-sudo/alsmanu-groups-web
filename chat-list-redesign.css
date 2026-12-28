@@ -1,0 +1,68 @@
+/* WhatsApp-inspired conversation-list layout; legacy tools remain in the drawer. */
+html[data-theme=dark] body.chat-home{--bg:#0b1014;--card:#0b1014;--card2:#20272b;--line:#253038;--txt:#e9edef;--mut:#8c979d;--acc:#23c66b;--accD:#072115;background:#0b1014;min-height:100vh}
+html[data-theme] body.chat-home .hdr{padding:14px 16px 5px;border:0;box-shadow:none;background:var(--card)}
+html[data-theme] body.chat-home .brandline{display:flex;align-items:center;min-height:44px;gap:0}
+html[data-theme] body.chat-home .brand-copy{order:0;flex:1;text-align:right}
+html[data-theme] body.chat-home .hdr h1{font-size:24px;font-weight:550;line-height:1.2;color:var(--txt)}
+html[data-theme] body.chat-home .brandicon,html[data-theme] body.chat-home .brandeyebrow,html[data-theme] body.chat-home .hdr .sub,html[data-theme] body.chat-home #waDot,html[data-theme] body.chat-home .header-refresh,html[data-theme] body.chat-home .hdr [data-install-app]{display:none}
+html[data-theme] body.chat-home .bot-menu-button{order:2;width:42px;height:42px;flex:none;background:transparent;border:0;border-radius:50%;color:var(--txt)}
+html[data-theme] body.chat-home .bot-menu-button svg{width:25px;height:25px}
+html[data-theme] body.chat-home .srch{margin:12px 14px 0}
+html[data-theme] body.chat-home .srch input{min-height:49px;border:0;border-radius:26px;background:var(--card2);box-shadow:none;padding:10px 48px 10px 16px;font-size:15px;color:var(--txt)}
+html[data-theme] body.chat-home .srch input::placeholder{color:var(--mut)}
+html[data-theme] body.chat-home .srch .ic{display:grid;place-items:center;right:16px;color:var(--mut)}
+html[data-theme] body.chat-home .srch .ic svg{width:22px;height:22px}
+html[data-theme] body.chat-home .container{padding:0}
+html[data-theme] body.chat-home #view{overflow-x:visible}
+html[data-theme] body.chat-home .wa-chat-list{display:block;padding:0 0 88px;min-width:0}
+.wa-filters{display:flex;align-items:center;gap:7px;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:none;padding:20px 16px 13px;white-space:nowrap}
+.wa-filters::-webkit-scrollbar{display:none}
+html[data-theme] body.chat-home .wa-filters button{flex:none;min-height:34px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;color:var(--mut);background:transparent;font:inherit;font-size:13px;cursor:pointer}
+html[data-theme] body.chat-home .wa-filters button[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 20%,var(--card));border-color:color-mix(in srgb,var(--acc) 35%,var(--line));color:#c8f1d5}
+html[data-theme] body.chat-home .wa-filters .wa-filter-add{padding:6px;width:35px;height:35px;display:grid;place-items:center}
+.wa-filter-add svg{width:20px;height:20px}
+html[data-theme] body.chat-home .wa-archive{display:flex;align-items:center;gap:16px;min-height:55px;width:100%;padding:8px 20px;border:0;border-radius:0;color:var(--mut);background:transparent;text-align:right;font:inherit;font-size:14px;cursor:pointer}
+.wa-archive-icon{width:35px;height:35px;flex:none;display:grid;place-items:center;color:var(--mut)}
+.wa-archive-icon svg{width:24px;height:24px}.wa-archive-label{flex:1}.wa-archive-count{font-size:12px;color:var(--mut)}
+html[data-theme] body.chat-home .ch-list,html[data-theme] body.chat-home .gl-list{display:grid;gap:0}
+html[data-theme] body.chat-home .ch-row,html[data-theme] body.chat-home .gl-row{position:relative;display:flex;align-items:center;gap:13px;box-sizing:border-box;min-height:79px;padding:11px 16px;border:0;border-radius:0;background:transparent;box-shadow:none;transform:none}
+html[data-theme] body.chat-home .ch-row:hover,html[data-theme] body.chat-home .gl-row:hover{background:color-mix(in srgb,var(--card2) 50%,transparent);transform:none}
+html[data-theme] body.chat-home .ch-av,html[data-theme] body.chat-home .gl-avatar{width:54px;height:54px;flex:none;border:0;border-radius:50%;background:var(--card2);box-shadow:none}
+html[data-theme] body.chat-home .ch-av .ch-initial{font-size:20px;color:var(--mut)}
+html[data-theme] body.chat-home .gl-avatar span{display:grid;place-items:center;color:#85969e}
+html[data-theme] body.chat-home .gl-avatar span svg{width:31px;height:31px}
+html[data-theme] body.chat-home .ch-main,html[data-theme] body.chat-home .gl-main{display:block;flex:1;min-width:0}
+html[data-theme] body.chat-home .ch-top,html[data-theme] body.chat-home .gl-main>div{display:flex;align-items:baseline;gap:9px}
+html[data-theme] body.chat-home .ch-top b,html[data-theme] body.chat-home .gl-main b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt);font-size:15.5px;font-weight:600;line-height:1.5}
+html[data-theme] body.chat-home .ch-time,html[data-theme] body.chat-home .gl-main time{white-space:nowrap;color:var(--mut);font:400 11px system-ui,sans-serif}
+html[data-theme] body.chat-home .ch-prev,html[data-theme] body.chat-home .gl-main small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:3px 0 0;padding-left:30px;color:var(--mut);font:400 13.5px/1.45 system-ui,sans-serif}
+html[data-theme] body.chat-home .ch-num{display:none}
+html[data-theme] body.chat-home .gl-status{position:absolute;left:17px;bottom:12px;display:flex;flex-direction:row;gap:5px}
+html[data-theme] body.chat-home .gl-status span{min-width:20px;height:20px;padding:0 4px;border-radius:999px;background:var(--acc);color:#062315;font:700 11px system-ui;display:grid;place-items:center}
+html[data-theme] body.chat-home .wa-row-actions{position:absolute;inset:0 auto 0 0;width:40px;border:0;background:transparent;color:var(--mut);font-size:21px;opacity:0;cursor:pointer}
+html[data-theme] body.chat-home :is(.ch-row,.gl-row):is(:hover,:focus-within) .wa-row-actions{opacity:.7}
+html[data-theme] body.chat-home :is(.ch-empty,.gl-empty){padding:38px 22px;border:0;background:transparent;color:var(--mut);text-align:center;line-height:1.8;font-size:13px}
+html[data-theme] body.chat-home .ch-empty b{color:var(--txt);text-shadow:none}
+html[data-theme] body.chat-home .gl-note{padding:12px 20px;color:var(--mut);font-size:11px;line-height:1.7}
+html[data-theme] body.chat-home .ch-msg{padding:4px 18px;color:var(--mut)}
+html[data-theme] body.chat-home .wa-fab{position:fixed;left:18px;right:auto;bottom:calc(92px + env(safe-area-inset-bottom));z-index:34;display:grid;place-items:center;width:56px;height:56px;min-height:0;padding:0;border:0;border-radius:17px;background:var(--acc);color:#09261a;box-shadow:0 5px 20px #0005;cursor:pointer}
+.wa-fab svg{width:25px;height:25px;stroke-width:2.3}
+html[data-theme] body.chat-home .tabs{padding:6px 5px calc(7px + env(safe-area-inset-bottom));gap:0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;background:var(--card)}
+html[data-theme] body.chat-home .tabs .tab{position:relative;gap:3px;min-height:61px;padding:2px 0;border:0;background:transparent;box-shadow:none;color:var(--mut)}
+html[data-theme] body.chat-home .tabs .tab.act{background:transparent;border:0;box-shadow:none;color:var(--txt)}
+html[data-theme] body.chat-home .tabs .tab .tab-icon{width:62px;height:30px;padding:5px 20px;border-radius:999px;box-sizing:border-box}
+html[data-theme] body.chat-home .tabs .tab.act .tab-icon{background:color-mix(in srgb,var(--acc) 22%,var(--card));color:#d2f4dc}
+html[data-theme] body.chat-home .tabs .tab .tab-label{font-size:10px;line-height:1.2}
+html.pwa-standalone .bot-install-entry{display:none!important}
+.wa-action-scrim{position:fixed;inset:0;z-index:10080;display:flex;align-items:flex-end;justify-content:center;padding:0;background:#000a;direction:rtl}
+.wa-action-panel{box-sizing:border-box;width:min(100%,520px);padding:18px 18px calc(18px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;background:var(--card2);color:var(--txt);box-shadow:0 -14px 50px #0006}
+.wa-action-panel h2{padding:2px 8px 12px;font-size:16px;overflow-wrap:anywhere}
+.wa-action-panel button{display:block;width:100%;min-height:48px;padding:12px 10px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--txt);font:inherit;text-align:right;cursor:pointer}
+.wa-action-panel .wa-action-cancel{margin-top:4px;color:var(--mut)}
+.wa-action-panel button:focus-visible,.wa-filters button:focus-visible,.wa-row-actions:focus-visible,.wa-fab:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(min-width:760px){html[data-theme] body.chat-home .wa-chat-list{max-width:720px;margin-inline:auto}html[data-theme] body.chat-home .wa-fab{left:max(20px,calc((100vw - 720px)/2 + 20px))}}
+
+/* Do not overlay legacy pseudo-labels on top of the real Arabic names. */
+html[data-theme] body.chat-home .tabs .tab .tab-label{font-size:10px}
+html[data-theme] body.chat-home .tabs .tab .tab-label::after{content:none}
+@media(max-width:430px){.wa-filters{gap:5px;padding-inline:12px}html[data-theme] body.chat-home .wa-filters button{padding-inline:10px;font-size:12px}html[data-theme] body.chat-home .wa-filters .wa-filter-add{padding:5px}}

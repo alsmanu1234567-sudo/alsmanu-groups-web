@@ -11,7 +11,7 @@
     catch { return window.TOKEN || ''; }
   };
   let root = null;
-  let state = { chats: [], numbers: [], sourceNumberId: '', scopeEpoch: 0, filter: '', busy: false, message: '', archiveWarning: '', refreshing: false, lastRefresh: 0, account: null, showArchive: false, renderEpoch: 0, blocked: false };
+  let state = { chats: [], numbers: [], sourceNumberId: '', scopeEpoch: 0, filter: '', busy: false, message: '', archiveWarning: '', refreshing: false, lastRefresh: 0, account: null, showArchive: false, category: 'all', renderEpoch: 0, blocked: false };
 
   // [CHATS v8.59.1] سبب «أضغط إضافة ولا يصير شي»: نافذة الإضافة/الإعدادات تُلحق
   // بـdocument.body لا بجذر التبويب، وكان el() يبحث داخل الجذر فقط ⇒ كل عناصر
@@ -128,20 +128,23 @@
     const preview=chat.preview?(chat.fromMe?'أنت: '+chat.preview:chat.preview):'ابدأ المحادثة';
     const number=chat.number?'<bdi dir="ltr">+'+esc(chat.number)+'</bdi>':'الرقم غير متاح';
     return `<article class="ch-row" data-jid="${esc(chat.jid)}" role="button" tabindex="0" aria-label="فتح محادثة ${esc(displayName)}">
-      <div class="ch-av"><img data-cache-profile="${esc(chat.jid)}" alt="" loading="lazy" onerror="this.style.display='none';this.parentNode.classList.add('noimg')"><span class="ch-initial">${initial(displayName,chat.number)}</span></div>
+      <div class="ch-av noimg"><img onload="this.parentNode.classList.remove('noimg')" data-cache-profile="${esc(chat.jid)}" alt="" loading="lazy" onerror="this.style.display='none';this.parentNode.classList.add('noimg')"><span class="ch-initial">${initial(displayName,chat.number)}</span></div>
       <div class="ch-main"><div class="ch-top"><b>${esc(displayName)}</b><span class="ch-time">${esc(timeOf(chat.lastTs))}</span></div><div class="ch-num">${number}</div><div class="ch-prev">${esc(preview)}</div></div>
-      <div class="ch-side"><button type="button" class="ch-gear" data-archive="${esc(chat.jid)}" aria-label="${chat.archived?'إلغاء الأرشفة':'أرشفة المحادثة'}" title="${chat.archived?'إلغاء الأرشفة':'أرشفة المحادثة'}">${chat.archived?'↥':'⌄'}</button><button type="button" class="ch-gear" data-gear="${esc(chat.jid)}" aria-label="إعدادات ${esc(displayName)}" title="إعدادات الشخص"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>
+      <button type="button" class="wa-row-actions" data-row-actions aria-label="خيارات ${esc(displayName)}" title="خيارات المحادثة">⋮</button>
     </article>`;
   }
 
   function listHTML() {
     const needle = String(state.filter || '').toLowerCase();
-    const rows = state.chats.filter(chat=>Boolean(chat.archived)===state.showArchive).filter((chat) => !needle
+    const rows = state.chats.filter(chat=>Boolean(chat.archived)===state.showArchive)
+      .filter(chat=>state.category==='favorite'?chat.favorite:state.category==='unread'?Number(chat.unreadCount)>0:true).filter((chat) => !needle
       || String(chat.name || '').toLowerCase().includes(needle)
       || String(chat.number || '').includes(needle)
       || String(chat.preview || '').toLowerCase().includes(needle));
     if (!rows.length) {
       if(!state.sourceNumberId)return '<div class="ch-empty"><b>تعذّر التحقق من الرقم</b>لم تُعرض أي محادثات.</div>';
+      if(state.category==='unread'&&!state.chats.some(chat=>Number.isFinite(chat.unreadCount)))return '<div class="ch-empty wa-filter-message">بيانات غير المقروء للدردشات الخاصة غير متاحة حالياً من البوت.</div>';
+      if(state.category==='favorite')return '<div class="ch-empty wa-filter-message">لا توجد محادثات مفضلة بعد. اضغط مطولاً على محادثة لإضافتها.</div>';
       if(state.showArchive)return '<div class="ch-empty">لا توجد محادثات مؤرشفة على هذا الجهاز.</div>';
       return `<div class="ch-empty">${state.chats.length
         ? '<b>∅ لا نتائج</b>جرّب بحثاً آخر.'
@@ -238,17 +241,12 @@
   function paint(view) {
     root = view;
     ensureStyle();
-    view.innerHTML = `<div class="ch-wrap">
-      <div class="ch-head">
-        <div class="ch-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h12a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3h-5l-3.5 2.5v-2.5H7a3 3 0 0 1-3-3z"/><path d="M20 9.5a3 3 0 0 1 1 2.25v3a3 3 0 0 1-3 3h-.5v2l-2.7-2"/><path d="M8 10.5h7M8 12.5h4"/></svg></div>
-        <div class="tt"><b>الشات</b><small>${state.chats.length} محادثة · رسائلك</small></div>
-        <button class="ch-add" id="ch-add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>إضافة رقم</span></button>
-      </div>
-
-      <div class="ch-tools"><input class="ch-find" id="ch-find" type="search" placeholder="// ابحث باسم أو رقم أو نص رسالة…" value="${esc(state.filter)}"></div>
-      <button class="ch-archive-toggle" id="ch-archive-toggle" type="button">${state.showArchive?'← العودة للمحادثات':'▣ المؤرشفة على الجهاز · '+state.chats.filter(c=>c.archived).length}</button>
+    view.innerHTML = `<div class="ch-wrap wa-chat-list">
+      ${window.ChatListControls.filters(state.category)}
+      <button class="ch-archive-toggle wa-archive" id="ch-archive-toggle" type="button">${window.ChatListControls.archive(state.chats.filter(c=>c.archived).length,state.showArchive)}</button>
       <div id="ch-archive-warning" class="ch-msg" role="status" ${state.archiveWarning?'':'hidden'}>${esc(state.archiveWarning)}</div>
       <div class="ch-list" id="ch-list">${listHTML()}</div>
+      <button class="ch-add wa-fab" id="ch-add" type="button" aria-label="إضافة رقم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM12 8v6M9 11h6"/></svg></button>
       ${state.message ? `<div class="ch-msg">${esc(state.message)}</div>` : ''}
     </div>`;
     wire();
@@ -257,6 +255,7 @@
   function repaintList() {
     const summary = root?.querySelector('.ch-head .tt small');
     if (summary) summary.textContent = `${state.chats.length} محادثة · رسائلك`;
+    const archiveButton=el('ch-archive-toggle');if(archiveButton)archiveButton.innerHTML=window.ChatListControls.archive(state.chats.filter(c=>c.archived).length,state.showArchive);
     const notice=el('ch-archive-warning');if(notice){notice.textContent=state.archiveWarning||'';notice.hidden=!state.archiveWarning;}
     const box = el('ch-list');
     if (box) box.innerHTML = listHTML();
@@ -264,27 +263,33 @@
   }
 
   function wire() {
-    const archive=el('ch-archive-toggle');if(archive)archive.onclick=()=>{state.showArchive=!state.showArchive;paint(root)};
-    root?.querySelectorAll('[data-archive]').forEach(button=>button.onclick=async event=>{
-      event.stopPropagation();const chat=state.chats.find(c=>c.jid===button.dataset.archive);if(!chat||!state.account)return;
-      try{await window.LocalChatStore.setArchived(state.account,chat.jid,!chat.archived);chat.archived=!chat.archived;paint(root)}catch(error){toast('تعذّر حفظ الأرشفة على الجهاز: '+error.message)}
-    });
-    const add=el('ch-add');if(add)add.onclick=()=>{if(!state.sourceNumberId){toast('اختر رقمك للشات أولاً');return;}openAddSheet();};
+    const archive=el('ch-archive-toggle');if(archive)archive.onclick=()=>{state.showArchive=!state.showArchive;state.category='all';paint(root)};
+    const addChat=()=>{if(!state.sourceNumberId){toast('تعذّر التحقق من الرقم');return;}openAddSheet()};
+    window.ChatListControls.wire(root,{onFilter:value=>{state.category=value;state.showArchive=false;paint(root)},onGroups:()=>window.selectTab('groups'),onAdd:addChat});
+    const add=el('ch-add');if(add)add.onclick=addChat;
     const find = el('ch-find');
     if (find) {
       find.oninput = (event) => { state.filter = event.target.value.trim(); repaintList(); };
     }
     root?.querySelectorAll('[data-cache-profile]').forEach(img=>{const account=state.account,jid=img.dataset.cacheProfile;if(!account)return;window.LocalFileCache?.resolve(account,'profile',jid,PIC(jid)).then(url=>{if(url&&img.isConnected&&account===state.account)img.src=url}).catch(()=>{if(img.isConnected){img.style.display='none';img.parentNode.classList.add('noimg')}})});
     root?.querySelectorAll('.ch-row').forEach((node) => {
+      window.ChatListControls.wireRow(node,()=>openRowActions(node.dataset.jid));
       node.onclick = (event) => {
-        if (event.target.closest('[data-gear],[data-archive]')) return;
+        if (event.target.closest('[data-row-actions]')) return;
         openChat(node.dataset.jid);
       };
-      node.onkeydown = (event) => {if(event.target.closest('[data-gear],[data-archive]'))return;if(event.key==='Enter'||event.key===' '){event.preventDefault();openChat(node.dataset.jid)}};
+      node.onkeydown = (event) => {if(event.target.closest('[data-row-actions]'))return;if(event.key==='Enter'||event.key===' '){event.preventDefault();openChat(node.dataset.jid)}};
     });
-    root?.querySelectorAll('[data-gear]').forEach((button) => {
-      button.onclick = (event) => { event.stopPropagation(); openSettings(button.dataset.gear); };
-    });
+
+  }
+
+  function openRowActions(jid){
+    const chat=state.chats.find(item=>item.jid===jid),account=state.account;if(!chat||!account)return;
+    window.ChatListControls.actions(chat.name||'محادثة',[
+      {label:chat.archived?'إلغاء الأرشفة':'أرشفة المحادثة',run:async()=>{await window.LocalChatStore.setArchived(account,jid,!chat.archived);if(state.account===account){chat.archived=!chat.archived;paint(root)}}},
+      {label:chat.favorite?'إزالة من المفضلة':'إضافة إلى المفضلة',run:async()=>{await window.LocalChatStore.setFavorite(account,jid,!chat.favorite);if(state.account===account){chat.favorite=!chat.favorite;paint(root)}}},
+      {label:'إعدادات الشخص',run:()=>openSettings(jid)}
+    ]);
   }
 
   function openChat(jid) {
@@ -442,7 +447,7 @@
     const rows=Array.isArray(out.chats)?out.chats.filter(c=>/@(?:s\.whatsapp\.net|lid)$/i.test(String(c.jid||''))):[];
     let warning=out.archiveWarning||'';
     try{await window.LocalChatStore.saveChatList(account,rows);const cached=await window.LocalChatStore.listChats(account),byId=new Map(cached.map(c=>[c.jid,c]));
-      for(const row of rows)row.archived=!!byId.get(row.jid)?.archived;
+      for(const row of rows){const saved=byId.get(row.jid);row.archived=!!saved?.archived;row.favorite=!!saved?.favorite;}
     }catch(e){warning=[warning,'لم تُحفظ القائمة على الجهاز: '+e.message].filter(Boolean).join(' · ')}
     if(window.SingleAccountContext?.snapshot()?.sourceNumberId!==account.sourceNumberId)return;
     state.chats=rows;state.archiveWarning=warning;
