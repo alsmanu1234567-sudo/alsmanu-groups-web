@@ -41,7 +41,6 @@ body .tabs [data-tab=replies] .tab-label{font-size:0}
 body .tabs [data-tab=replies] .tab-label::after{content:'الردود';font-size:10px}
 /* The default chat-list surface follows the dark WhatsApp-inspired layout;
    other selected themes and all management sections keep their own palettes. */
-html[data-theme=dark] body.chat-home{--bg:#0b141a;--card:#0b141a;--card2:#202c33;--line:#26363d;--txt:#e9edef;--mut:#8696a0;--acc:#00a884;--accD:#09251c;background:#0b141a;color:var(--txt)}
 html[data-theme] body.chat-home .hdr{background:var(--card);box-shadow:none;border:0;padding-bottom:4px}
 html[data-theme] body.chat-home .brandicon,html[data-theme] body.chat-home .brandeyebrow,html[data-theme] body.chat-home .hdr .sub{display:none}
 html[data-theme] body.chat-home .hdr h1{font-size:22px;font-weight:650}

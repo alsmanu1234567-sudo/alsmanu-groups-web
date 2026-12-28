@@ -1,5 +1,8 @@
 /* WhatsApp-inspired conversation-list layout; legacy tools remain in the drawer. */
-html[data-theme=dark] body.chat-home{--bg:#0b1014;--card:#0b1014;--card2:#20272b;--line:#253038;--txt:#e9edef;--mut:#8c979d;--acc:#23c66b;--accD:#072115;background:#0b1014;min-height:100vh}
+/* Lists and navigation follow the reference independently of the conversation theme. */
+html[data-theme] body.chat-home{background:#0b1014;min-height:100vh}
+html[data-theme] body.chat-home :is(.hdr,.srch,.tabs,.container,.bot-drawer,.wa-action-scrim){--bg:#0b1014;--card:#0b1014;--card2:#20272b;--line:#253038;--txt:#e9edef;--mut:#8c979d;--acc:#23c66b;--accD:#072115;color-scheme:dark}
+html[data-theme] body.chat-home #view,html[data-theme] body.chat-home .wa-chat-list{background:transparent;border:0;border-radius:0;box-shadow:none;color:var(--txt)}
 html[data-theme] body.chat-home .hdr{padding:14px 16px 5px;border:0;box-shadow:none;background:var(--card)}
 html[data-theme] body.chat-home .brandline{display:flex;align-items:center;min-height:44px;gap:0}
 html[data-theme] body.chat-home .brand-copy{order:0;flex:1;text-align:right}
@@ -48,11 +51,11 @@ html[data-theme] body.chat-home .ch-msg{padding:4px 18px;color:var(--mut)}
 html[data-theme] body.chat-home .wa-fab{position:fixed;left:18px;right:auto;bottom:calc(92px + env(safe-area-inset-bottom));z-index:34;display:grid;place-items:center;width:56px;height:56px;min-height:0;padding:0;border:0;border-radius:17px;background:var(--acc);color:#09261a;box-shadow:0 5px 20px #0005;cursor:pointer}
 .wa-fab svg{width:25px;height:25px;stroke-width:2.3}
 html[data-theme] body.chat-home .tabs{padding:6px 5px calc(7px + env(safe-area-inset-bottom));gap:0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;background:var(--card)}
-html[data-theme] body.chat-home .tabs .tab{position:relative;gap:3px;min-height:61px;padding:2px 0;border:0;background:transparent;box-shadow:none;color:var(--mut)}
+html[data-theme] body.chat-home .tabs .tab{position:relative;gap:4px;min-height:67px;padding:2px 0;border:0;background:transparent;box-shadow:none;color:var(--mut)}
 html[data-theme] body.chat-home .tabs .tab.act{background:transparent;border:0;box-shadow:none;color:var(--txt)}
-html[data-theme] body.chat-home .tabs .tab .tab-icon{width:62px;height:30px;padding:5px 20px;border-radius:999px;box-sizing:border-box}
+html[data-theme] body.chat-home .tabs .tab .tab-icon{width:66px;height:34px;padding:4px 19px;border-radius:999px;box-sizing:border-box}
 html[data-theme] body.chat-home .tabs .tab.act .tab-icon{background:color-mix(in srgb,var(--acc) 22%,var(--card));color:#d2f4dc}
-html[data-theme] body.chat-home .tabs .tab .tab-label{font-size:10px;line-height:1.2}
+html[data-theme] body.chat-home .tabs .tab .tab-label{font-size:11px;line-height:1.2}
 html.pwa-standalone .bot-install-entry{display:none!important}
 .wa-action-scrim{position:fixed;inset:0;z-index:10080;display:flex;align-items:flex-end;justify-content:center;padding:0;background:#000a;direction:rtl}
 .wa-action-panel{box-sizing:border-box;width:min(100%,520px);padding:18px 18px calc(18px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;background:var(--card2);color:var(--txt);box-shadow:0 -14px 50px #0006}
@@ -63,6 +66,12 @@ html.pwa-standalone .bot-install-entry{display:none!important}
 @media(min-width:760px){html[data-theme] body.chat-home .wa-chat-list{max-width:720px;margin-inline:auto}html[data-theme] body.chat-home .wa-fab{left:max(20px,calc((100vw - 720px)/2 + 20px))}}
 
 /* Do not overlay legacy pseudo-labels on top of the real Arabic names. */
-html[data-theme] body.chat-home .tabs .tab .tab-label{font-size:10px}
+html[data-theme] body.chat-home .tabs .tab .tab-label{font-size:11px}
 html[data-theme] body.chat-home .tabs .tab .tab-label::after{content:none}
 @media(max-width:430px){.wa-filters{gap:5px;padding-inline:12px}html[data-theme] body.chat-home .wa-filters button{padding-inline:10px;font-size:12px}html[data-theme] body.chat-home .wa-filters .wa-filter-add{padding:5px}}
+
+/* Active chat icon uses the solid glyph, without inventing notification dots. */
+html[data-theme] body.chat-home .tabs [data-tab=chats].act .tab-icon svg .chat-bubble{fill:currentColor;stroke:currentColor}
+html[data-theme] body.chat-home .tabs [data-tab=chats].act .tab-icon svg .chat-lines{stroke:#103b29}
+html[data-theme] body.chat-home .tabs .tab-icon{color:#e9edef}
+html[data-theme] body.chat-home .tabs .tab.act .tab-label{font-weight:650}

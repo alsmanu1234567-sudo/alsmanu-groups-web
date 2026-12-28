@@ -121,7 +121,7 @@
   }
 
   const PIC = (jid) => {const url=`/api/wa/chats/pic?jid=${encodeURIComponent(jid)}&sourceNumberId=${encodeURIComponent(state.sourceNumberId)}&token=${encodeURIComponent(tokenOf())}`;return typeof window.BOT_API_URL === 'function' ? window.BOT_API_URL(url) : url;};
-  const initial = (name, number) => esc(String(name || number || '?').replace(/^\+/, '').trim().charAt(0) || '?');
+  const initial = (name, number) => { const value=String(name || number || '?').replace(/^\+/, '').trim(); let first; try{first=Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(value))[0]?.segment}catch{first=Array.from(value)[0]} return esc(first || '?'); };
 
   function row(chat) {
     const displayName=chat.name && !/@(?:lid|s\.whatsapp\.net)$/i.test(chat.name) ? chat.name : (chat.number?'+'+chat.number:'جهة اتصال');
