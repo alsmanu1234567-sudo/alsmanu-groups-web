@@ -552,7 +552,7 @@
   const KIND = { interactive: 'رسالة تفاعلية', poll: 'تصويت', event: 'مناسبة', product: 'منتج', album: 'ألبوم', invite: 'دعوة مجموعة', phone: 'الهاتف', image: 'صورة', video: 'فيديو', audio: 'صوت', ptt: 'رسالة صوتية', sticker: 'ملصق', document: 'ملف', viewOnce: 'عرض مرة', 'view-once': 'عرض مرة', location: 'موقع', contact: 'جهة اتصال', text: 'نص' };
   const labelOf = (m) => KIND[m.type] || (m.type ? m.type : 'وسائط');
   function mediaUrl(message) {
-    const query = new URLSearchParams({ jid: message.jid || state.jid, id: message.id, sourceNumberId: state.sourceNumberId });
+    const query = new URLSearchParams({ jid: message.jid || state.jid, id: message.id, sourceNumberId: state.sourceNumberId, singleAccount:'1' });
     if (state.phoneNumber) query.set('phoneNumber', state.phoneNumber);
     if (tokenOf()) query.set('token', tokenOf());
     return window.BOT_API_URL('/api/wa/chat/media?' + query.toString());
@@ -561,8 +561,8 @@
     if (!m.hasMedia && !m.thumb && m.type !== 'document') return '';
     if (isAudio(m)) return voiceMarkup(m);
     const src = mediaUrl(m);
-    if (isImage(m)) return `<img class="hck-media${m.type === 'sticker' ? ' sticker' : ''}" data-media="1" data-kind="img" loading="lazy" src="${esc(src)}" alt="${m.type === 'sticker' ? 'ملصق' : 'صورة'}" onerror="this.style.opacity=.35">${m.type === 'sticker' && m.hasStickerSound ? `<button type="button" class="hck-sticker-sound" data-sticker-sound="${esc(m.id)}" aria-label="تشغيل صوت الملصق">🔊 تشغيل الصوت</button>` : ''}`;
-    if (isVideo(m)) return `<video controls preload="metadata" class="hck-media" data-media="1" data-kind="video" src="${esc(src)}"></video>`;
+    if (isImage(m)) return `<img class="hck-media${m.type === 'sticker' ? ' sticker' : ''}" data-media="1" data-kind="img" loading="lazy" data-media-source="${esc(src)}" alt="${m.type === 'sticker' ? 'ملصق' : 'صورة'}" onerror="this.style.opacity=.35">${m.type === 'sticker' && m.hasStickerSound ? `<button type="button" class="hck-sticker-sound" data-sticker-sound="${esc(m.id)}" aria-label="تشغيل صوت الملصق">🔊 تشغيل الصوت</button>` : ''}`;
+    if (isVideo(m)) return `<video controls preload="metadata" class="hck-media" data-media="1" data-kind="video" data-media-source="${esc(src)}"></video>`;
     return `<div class="hck-file"><span>📄</span><div class="fi"><b>${esc(m.fileName || 'ملف مرفق')}</b><span>${esc(m.mimetype || 'ملف')}</span></div><button class="hck-dl" data-dl="${esc(m.id)}">تيليجرام</button></div>`;
   }
 
@@ -675,10 +675,11 @@
     const key = voiceKey(message), wasActive = voice.key === key && voice.audio;
     const audio = selectVoice(message);
     if (wasActive && !audio.paused && !audio.ended && !voice.error) { audio.pause(); voice.loading = false; syncVoice(); return; }
-    const retry = wasActive && Boolean(voice.error);
+    const retry = wasActive && Boolean(voice.error),scope=state.localScope,jid=state.jid,epoch=state.scopeEpoch;
     voice.error = ''; voice.loading = true; syncVoice();
     if (retry) { try { audio.load(); } catch {} }
-    try { await audio.play(); if (voice.key === key) { voice.loading = false; syncVoice(); } }
+    if(scope&&mayCacheMedia(message)&&!wasActive){try{const cached=await window.LocalFileCache.resolve(scope,'media',localMediaId(message),mediaUrl(message),{jid,message,download:false});if(epoch!==state.scopeEpoch||voice.key!==key)return;if(cached)audio.src=cached}catch{}}
+    try { await audio.play(); if (voice.key === key) { voice.loading = false; syncVoice();if(scope&&mayCacheMedia(message))void window.LocalFileCache.resolve(scope,'media',localMediaId(message),mediaUrl(message),{jid,message}).catch(()=>{}); } }
     catch (error) { if (voice.key === key && error?.name !== 'AbortError') { voice.loading = false; voice.error = 'تعذّر تشغيل الصوت أو جلبه'; syncVoice(); } }
   }
   function voiceDownloadName(message, type) {
@@ -910,6 +911,21 @@
       return '<div class="hck-day">'+esc(label)+'</div>'+bubble(message);
     }).join('');
   }
+  const localMediaId=(message)=>JSON.stringify([state.jid,String(message.id)]);
+  function mayCacheMedia(m){return !!m&&!m.revoked&&!m.viewOnce&&m.type!=='viewOnce'&&m.type!=='view-once';}
+  function bindLocalMedia(node,message){
+    node.querySelectorAll('[data-media-source]').forEach(async media=>{
+      const scope=state.localScope,jid=state.jid,epoch=state.scopeEpoch,source=media.dataset.mediaSource;
+      if(!scope||!mayCacheMedia(message)){media.src=source;return;}
+      try{const cached=await window.LocalFileCache.resolve(scope,'media',localMediaId(message),source,{jid,message,download:false});if(media.isConnected&&epoch===state.scopeEpoch)media.src=cached||source}
+      catch{if(media.isConnected&&epoch===state.scopeEpoch)media.src=source}
+      if(media.tagName==='VIDEO')media.addEventListener('play',()=>{if(epoch===state.scopeEpoch)void window.LocalFileCache.resolve(scope,'media',localMediaId(message),source,{jid,message}).catch(()=>{})},{once:true});
+    });
+  }
+  function rememberOpenedMedia(message,element){
+    const scope=state.localScope,jid=state.jid,epoch=state.scopeEpoch;if(!scope||!mayCacheMedia(message))return;
+    void window.LocalFileCache.resolve(scope,'media',localMediaId(message),mediaUrl(message),{jid,message}).then(url=>{if(url&&epoch===state.scopeEpoch&&element?.isConnected&&element.tagName==='IMG')element.src=url}).catch(()=>{});
+  }
   function render(messages, preserveScroll) {
     const body = el('hck-body');
     if (!body) return;
@@ -932,7 +948,7 @@
     if(typeof IntersectionObserver==='function')avatarObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){avatarObserver?.unobserve(entry.target);const message=state.messages.find(m=>String(m.id)===entry.target.dataset.pf);if(message)bindMessageAvatar(entry.target,message)}},{root:body,rootMargin:'120px'});
     body.querySelectorAll('.hck-msg').forEach((node) => {
       const message = state.messages.find((m) => String(m.id) === String(node.dataset.id));
-      if (message) {wireMessage(node, message);const avatar=node.querySelector('.hck-pf');if(avatar){if(avatarObserver)avatarObserver.observe(avatar);else bindMessageAvatar(avatar,message)}}
+      if (message) {wireMessage(node, message);bindLocalMedia(node,message);const avatar=node.querySelector('.hck-pf');if(avatar){if(avatarObserver)avatarObserver.observe(avatar);else bindMessageAvatar(avatar,message)}}
     });
     syncVoice();
     if(el('hck-mentions')&&!el('hck-mentions').hidden)renderMentions();
@@ -1085,7 +1101,8 @@
     }));
     node.querySelectorAll('[data-media][data-kind]').forEach((media) => media.addEventListener('click', (event) => {
       event.stopPropagation();
-      if(message.type==='sticker')void openStickerPopup(message);else openLightbox(media.getAttribute('src'), media.dataset.kind);
+      if(message.type==='sticker')void openStickerPopup(message);else openLightbox(media.getAttribute('src')||media.dataset.mediaSource, media.dataset.kind);
+      rememberOpenedMedia(message,media);
     }));
     node.querySelectorAll('[data-sticker-download]').forEach(button=>button.addEventListener('click',event=>{event.stopPropagation();void downloadSticker(message,button)}));
     node.querySelectorAll('[data-sticker-sound]').forEach(button=>button.addEventListener('click',event=>{event.stopPropagation();void playStickerSound(message,button)}));
@@ -1718,9 +1735,18 @@
     } catch { }
   }
 
+  let localSaveWarning=false;
+  function saveLocalMessages(messages){
+    const scope=state.localScope,jid=state.jid,account=window.SingleAccountContext?.snapshot();
+    if(!scope||!jid||!account||account.serverId!==scope.serverId||account.phone!==scope.phone||account.sourceNumberId!==scope.sourceNumberId)return;
+    const list=(messages||[]).filter(m=>m?.id&&!m.pending);
+    if(!list.length)return;
+    void window.LocalChatStore.saveMessages(scope,jid,list).catch(error=>{if(!localSaveWarning){localSaveWarning=true;toast('لم تُحفظ بعض الرسائل على الجهاز: '+error.message)}});
+  }
   function onIncoming(message) {
     if (!message || !message.id) return;
     if (message.jid && String(message.jid) !== state.jid) return;
+    if(message.revoked||message.viewOnce||message.type==='viewOnce'||message.type==='view-once'){window.LocalFileCache?.forget('media',localMediaId(message));saveLocalMessages([message]);}
     markLive();
     pokeChatsList();
     noteNewMessages([message]);
@@ -1729,7 +1755,7 @@
       state.pending.delete(pending.id);
       const i = state.messages.findIndex((m) => m.id === pending.id);
       if (i >= 0) state.messages.splice(i, 1, message); else state.messages.push(message);
-      render(state.messages, true);
+      saveLocalMessages([message]);render(state.messages, true);
       return;
     }
     const index = state.messages.findIndex((m) => String(m.id) === String(message.id));
@@ -1746,17 +1772,18 @@
         timestampSource:current.timestampSource==='wa'&&message.timestampSource!=='wa'?'wa':message.timestampSource,
         messageOrder:current.messageOrder||message.messageOrder,
         transcript:message.transcript||current.transcript,
-        revoked: Boolean(message.revoked ?? current.revoked),
+        revoked: Boolean(message.revoked || current.revoked),
+        viewOnce: Boolean(message.viewOnce || current.viewOnce),
         edited: Boolean(message.edited ?? current.edited),
         originalText: message.originalText ?? current.originalText ?? null,
         editedAt: message.editedAt ?? current.editedAt ?? null,
         ack: Math.max(Number(current.ack || 0), Number(message.ack || 0)),
       });
-      render(state.messages, true);
+      saveLocalMessages([state.messages[index]]);render(state.messages, true);
       return;
     }
     state.messages.push(message);
-    render(state.messages, true);
+    saveLocalMessages([message]);render(state.messages, true);
   }
   function onReceipt(payload) {
     if (!payload || !payload.id) return;
@@ -1817,6 +1844,7 @@
       if (Number(out.cursor || 0) > state.cursor) state.cursor = Number(out.cursor);
       mergeReceipts(out.receipts);
       const incoming = out.messages || [];
+      saveLocalMessages(incoming);
       if (incoming.length) {
         render(mergeLists(state.messages, incoming), true);
         markLive();
@@ -1882,7 +1910,7 @@
     if (!state.jid) return;
     closeStream(false);
     const generation = state.streamGeneration;
-    const query = new URLSearchParams({ jid: state.jid, sourceNumberId: state.sourceNumberId, retry: '600' });
+    const query = new URLSearchParams({ jid: state.jid, sourceNumberId: state.sourceNumberId, retry: '600', singleAccount:'1' });
     if (state.cursor) query.set('since', String(state.cursor));
     if (state.phoneNumber) query.set('phoneNumber', state.phoneNumber);
     if (tokenOf()) query.set('token', tokenOf());
@@ -1937,7 +1965,8 @@
         // التفاعلات و«حُذفت» تبقى حتى لو جاء السجل بلا هذه الحقول
         reactions: (Array.isArray(item.reactions) && item.reactions.length) ? item.reactions : (old.reactions || []),
         mentions: (Array.isArray(item.mentions) && item.mentions.length) ? item.mentions : (old.mentions || []),
-        revoked: Boolean(item.revoked ?? old.revoked),
+        revoked: Boolean(item.revoked || old.revoked),
+        viewOnce: Boolean(item.viewOnce || old.viewOnce),
         edited: Boolean(item.edited ?? old.edited),
         originalText: item.originalText ?? old.originalText ?? null,
         editedAt: item.editedAt ?? old.editedAt ?? null,
@@ -1991,7 +2020,7 @@
       const out=await api('/api/wa/chat/messages?'+query.toString());
       if(epoch!==state.scopeEpoch)return;
       state.archiveHasMore=out.archiveHasMore===true;
-      render(mergeLists(out.messages||[],state.messages),true);
+      saveLocalMessages(out.messages||[]);render(mergeLists(out.messages||[],state.messages),true);
       requestAnimationFrame(()=>{if(body)body.scrollTop=oldTop+(body.scrollHeight-oldHeight)});
       if(out.archiveWarning)setNote('⚠️ '+out.archiveWarning,'warn');
     }catch(error){if(error?.code!=='CHAT_SCOPE_CHANGED')setNote('⚠️ '+error.message,'warn');}
@@ -2006,6 +2035,9 @@
       if (body) body.innerHTML = '<div class="hck-empty"><b>// INITIALIZING</b>جارٍ تحميل سجل المجموعة…</div>';
     }
     try {
+      if(state.localScope&&window.LocalChatStore){
+        try{const stored=await window.LocalChatStore.readMessages(state.localScope,state.jid);if(epoch!==state.scopeEpoch)return;if(stored.length)render(mergeLists(stored,state.messages),true)}catch(error){setNote('تعذر قراءة السجل المحلي: '+error.message,'warn')}
+      }
       const query = new URLSearchParams({ jid: state.jid, limit: '50' });
       if (state.phoneNumber) query.set('phoneNumber', state.phoneNumber);
       if (tokenOf()) query.set('token', tokenOf());
@@ -2019,14 +2051,15 @@
       mergeReceipts(out.receipts);
       if (Number(out.cursor || 0) > state.cursor) state.cursor = Number(out.cursor);
       const live = state.messages.slice();
+      saveLocalMessages(out.messages||[]);
       state.archiveHasMore=out.archiveHasMore===true;
-      render(mergeLists(out.messages || [], live), Boolean(live.length && !force));
+      render(mergeLists(live, out.messages || []), Boolean(live.length && !force));
       if (out.group?.connected === false) { setState('غير متصل', 'bad'); setNote('⚠️ الرقم غير متصل؛ قد يتعذر جلب الوسائط', 'warn'); }
       if(out.archiveWarning)setNote('⚠️ '+out.archiveWarning,'warn');
     } catch (error) {
       if(error?.code==='CHAT_SCOPE_CHANGED')return;
       const body = el('hck-body');
-      if (body) body.innerHTML = `<div class="hck-empty"><b>⚠ فشل التحميل</b>${esc(error.message)}<br><br><button class="hck-send" id="hck-retry">إعادة المحاولة</button></div>`;
+      if (body&&!state.messages.length) body.innerHTML = `<div class="hck-empty"><b>⚠ فشل التحميل</b>${esc(error.message)}<br><br><button class="hck-send" id="hck-retry">إعادة المحاولة</button></div>`;
       el('hck-retry')?.addEventListener('click', () => load(true));
       setState('فشل', 'bad'); setNote('❌ ' + error.message, 'err');
     } finally { if(epoch===state.scopeEpoch)state.loading = false; }
@@ -2942,34 +2975,24 @@
     image.alt = 'بروفايل';
     image.onload = () => { try { if (state.jid === jid && state.scopeEpoch===epoch) { avatar.textContent = ''; avatar.appendChild(image); } } catch { } };
     image.onerror = () => { try { if (state.jid === jid && state.scopeEpoch===epoch) avatar.innerHTML = CHAT_AVATAR_ICON; } catch { } };
-    image.src = pic;
+    const scope=state.localScope;if(!scope){image.src=pic;return;}
+    window.LocalFileCache.resolve(scope,'profile',jid,pic).then(url=>{if(url&&state.jid===jid&&state.scopeEpoch===epoch)image.src=url}).catch(()=>{if(state.jid===jid&&state.scopeEpoch===epoch)avatar.innerHTML=CHAT_AVATAR_ICON});
   }
 
   let pickerGeneration=0;
   async function chooseSourceAndOpen(options) {
-    try {
-      close();const request=++pickerGeneration;
-      const result=await api('/api/wa/chat/numbers');
-      if(request!==pickerGeneration)return;
-      // Only auto-open when there is exactly one verified live number and no
-      // number was explicitly selected. Offline saved records are not switches.
-      const connected=(result.numbers || []).filter(n=>n.connected===true);
-      if(result.autoSelectionSafe!==false && connected.length===1){open({...options,sourceNumberId:connected[0].id});return;}
-      const existing=document.getElementById('hck-source-picker');existing?.remove?.();
-      const overlay=document.createElement('div');overlay.id='hck-source-picker';
-      overlay.style.cssText='position:fixed;inset:0;z-index:10080;background:#000c;display:flex;align-items:center;justify-content:center;padding:20px;direction:rtl';
-      const choices=(result.numbers || []).map(n=>`<button data-source="${esc(n.id)}" style="display:block;width:100%;padding:12px;margin:6px 0">${esc(n.label || n.number)} · ${n.connected?'متصل':'غير متصل'}</button>`).join('');
-      overlay.innerHTML=`<div style="background:#160912;color:white;padding:18px;border-radius:14px;max-width:420px;width:100%"><b>اختر رقمك لفتح المحادثة</b>${choices || '<p>لا توجد أرقام محفوظة صالحة</p>'}<button data-cancel style="padding:10px">إلغاء</button></div>`;
-      document.body.appendChild(overlay);
-      overlay.querySelector('[data-cancel]')?.addEventListener('click',()=>overlay.remove());
-      overlay.querySelectorAll('[data-source]').forEach(button=>button.addEventListener('click',()=>{const id=button.dataset.source;overlay.remove();open({...options,sourceNumberId:id});}));
-    } catch(error){toast('تعذّر تحميل أرقام الشات: '+error.message);}
+    try{const request=++pickerGeneration;const account=await window.SingleAccountContext.refresh();if(request===pickerGeneration&&account)open({...options,sourceNumberId:account.sourceNumberId});}
+    catch(error){toast('تعذّر فتح المحادثة: '+error.message);}
   }
 
   function open(first = {}, nameArg, phoneArg) {
     // [GROUP-CHAT-CONTRACT] يقبل {jid,name,phoneNumber} والشكل الموضعي القديم
     const options = (first && typeof first === 'object') ? first : { jid: first, name: nameArg, phoneNumber: phoneArg };
-    const { jid, name, phoneNumber, sourceNumberId } = options;
+    const { jid, name, phoneNumber } = options;
+    const verified=window.SingleAccountContext?.snapshot();
+    if(!verified){void chooseSourceAndOpen(options);return;}
+    const sourceNumberId=String(options.sourceNumberId||verified.sourceNumberId);
+    if(sourceNumberId!==verified.sourceNumberId){toast('تغيّر رقم واتساب؛ لم تُفتح المحادثة');return;}
     const rawJid = String(jid || '');
     const isDirect = /@s\.whatsapp\.net$/i.test(rawJid) || /@lid$/i.test(rawJid);
     if (!isDirect && !rawJid.endsWith('@g.us')) return;
@@ -2981,9 +3004,10 @@
     build();
     closeMemberSheet();
     state.jid = String(jid);
+    window.dispatchEvent(new CustomEvent('chat-opened',{detail:{jid:state.jid,sourceNumberId}}));
     state.kind = isDirect ? 'direct' : 'group';
     state.name = String(name || jid);
-    state.sourceNumberId=String(sourceNumberId);
+    state.sourceNumberId=String(sourceNumberId);state.localScope=verified;
     state.phoneNumber = ''; // only the server-verified source may populate this
     closeImageSearch();closeAdultImageSearch();state.messages = [];state.archiveHasMore=false;state.archiveLoadingOlder=false;state.searchContext=false;state.presence=null;state.lastPresenceSubscribe=0;typingList=[];if(typingClearTimer)clearTimeout(typingClearTimer);if(state.presenceTimer)clearInterval(state.presenceTimer);
     state.receipts = {};state.groupProfile=null;state.avatarKey='';state.seen.clear();state.groupProfileRequest=(state.groupProfileRequest || 0)+1;
@@ -3016,6 +3040,7 @@
   }
 
   function close() {
+    if(state.kind==='group'&&state.jid&&state.localScope&&window.SingleAccountContext?.snapshot()?.sourceNumberId===state.sourceNumberId){const scope=state.localScope,jid=state.jid,last=[...state.messages].reverse().find(m=>m?.id&&!m.pending);void window.LocalChatStore?.markGroupRead(scope,jid,last?.id||'').catch(()=>{});}
     pickerGeneration+=1;document.getElementById('hck-source-picker')?.remove?.();
     try { notifyTyping(false); } catch { }
     closeChatAi();clearTimeout(imageCommandTimer);closeImageSearch();closeAdultImageSearch();clearMessageAvatars();closeEditDialog(true);discardVoiceDraft();closeStickerEditor();closeStickerPopup();closeStickerShelf();
@@ -3029,7 +3054,7 @@
     try { if (state.rec?.state === 'recording') state.rec.stop(); } catch { }
     state.rec = null;
     state.scopeEpoch+=1;state.savedReplies=null;state.savedRepliesLoading=false;state.savedRepliesRequest++;
-    state.jid = '';state.sourceNumberId='';
+    state.jid = '';state.sourceNumberId='';state.localScope=null;
     state.kind = 'group';state.mentionMembers=null;state.mentionLoading=false;state.mentionSelected=[];
     state.messages = [];
     state.pending.clear();
@@ -3042,7 +3067,7 @@
   window.addEventListener('chat-design-change',()=>{if(el('hck-bg'))render(state.messages,true)});
 
   window.ChatUI = {
-    open, close, load, openMemberSheet, openGroupProfile, openChatOptions,
+    open, close, load, openMemberSheet, openGroupProfile, openChatOptions, getActive:()=>state.jid?{jid:state.jid,sourceNumberId:state.sourceNumberId}:null,
     react: (message, emoji) => (emoji ? sendReaction(message, emoji) : openReactionSheet(message)),
     setFilter: (value) => { state.filter = String(value || '').toLowerCase(); render(state.messages, true); },
   };

@@ -100,6 +100,7 @@ function style(){if(el('settings-style'))return;const s=document.createElement('
  function renderHome(){
   section='home';generation++;const current=generation;
   view.innerHTML=`<div class="settings-home"><div class="settings-intro"><span class="eyebrow">مساحتك الشخصية</span><h2>⚙️ الإعدادات</h2><p>اختَر المظهر المناسب، وأدر النسخ الاحتياطية من مكان واحد.</p></div>
+   <button type="button" class="settings-link" id="settings-open-local"><span class="settings-link-icon">💾</span><span class="settings-link-copy"><strong>تخزين الجهاز</strong><small>المساحة وحد الوسائط والتنظيف لهذا الرقم والسيرفر</small></span><span class="arrow" aria-hidden="true">‹</span></button>
    <button type="button" class="settings-link" id="settings-open-account"><span class="settings-link-icon">👤</span><span class="settings-link-copy"><strong>الحساب والسيرفرات</strong><small>اسم المستخدم، كلمة المرور والتبديل بين السيرفرات</small></span><span class="arrow" aria-hidden="true">‹</span></button>
    <section class="settings-section"><div class="section-head"><span class="section-icon">◐</span><div><h3>مظهر الموقع</h3><p>يُحفظ اختيارك على هذا الجهاز والمتصفح. في الثيم الفاتح تبقى بعض الأقسام داكنة لحماية وضوح النصوص.</p></div></div>
     <div class="theme-options">${(window.AppTheme?.list?.()||[{id:'dark',label:'الداكن',preview:['#18142e','#433659','#b8a1ff']}]).map(t=>`<button type="button" class="theme-option" data-theme-choice="${esc(t.id)}"><span class="theme-preview dynamic" style="--preview-bg:${esc(t.preview[0])};--preview-panel:${esc(t.preview[1])};--preview-accent:${esc(t.preview[2])}"></span><span class="theme-label">${esc(t.label)} <span class="theme-state"></span></span></button>`).join('')}</div>
@@ -111,7 +112,7 @@ function style(){if(el('settings-style'))return;const s=document.createElement('
   view.querySelectorAll('[data-chat-design-choice]').forEach(button=>button.onclick=()=>{window.ChatDesign?.set?.(button.dataset.chatDesignChoice);updateChat()});updateChat();
   const updateFont=()=>view.querySelectorAll('[data-font-choice]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.fontChoice===(window.AppFonts?.get?.()||'system'))));
   view.querySelectorAll('[data-font-choice]').forEach(button=>button.onclick=()=>{window.AppFonts?.set?.(button.dataset.fontChoice);updateFont()});updateFont();
-  update();el('settings-open-account').onclick=()=>accountPage();el('settings-open-backup').onclick=()=>backupPage();el('settings-open-chat-archive').onclick=()=>archivePage();wireNotificationSettings(current);
+  update();el('settings-open-local').onclick=()=>{section='local-storage';generation++;window.LocalStorageSettings.render(view,renderHome)};el('settings-open-account').onclick=()=>accountPage();el('settings-open-backup').onclick=()=>backupPage();el('settings-open-chat-archive').onclick=()=>archivePage();wireNotificationSettings(current);
  }
  const accountApi=async(path='',body)=>{
   const headers={'x-webapp-token':sessionStorage.getItem('fw_token')||localStorage.getItem('fw_token')||window.TOKEN||'',...(body?{'content-type':'application/json'}:{})};

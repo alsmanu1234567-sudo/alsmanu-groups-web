@@ -11,7 +11,7 @@
     catch { return window.TOKEN || ''; }
   };
   let root = null;
-  let state = { chats: [], numbers: [], sourceNumberId: '', scopeEpoch: 0, filter: '', busy: false, message: '', archiveWarning: '', refreshing: false, lastRefresh: 0 };
+  let state = { chats: [], numbers: [], sourceNumberId: '', scopeEpoch: 0, filter: '', busy: false, message: '', archiveWarning: '', refreshing: false, lastRefresh: 0, account: null, showArchive: false, renderEpoch: 0, blocked: false };
 
   // [CHATS v8.59.1] سبب «أضغط إضافة ولا يصير شي»: نافذة الإضافة/الإعدادات تُلحق
   // بـdocument.body لا بجذر التبويب، وكان el() يبحث داخل الجذر فقط ⇒ كل عناصر
@@ -29,6 +29,7 @@
   async function api(path, body) {
     const scoped=path.startsWith('/api/wa/chats') || path.startsWith('/api/wa/chat/member/truecaller');
     const epoch=state.scopeEpoch,sourceNumberId=state.sourceNumberId;
+    if(scoped && window.SingleAccountContext?.snapshot()?.sourceNumberId!==sourceNumberId)throw Error('تعذّر التحقق من رقم واتساب');
     if(scoped && !sourceNumberId)throw Error('اختر رقم واتساب لهذا القسم أولاً');
     if(scoped) {
       if(body)body={...body,sourceNumberId};
@@ -127,20 +128,21 @@
     const preview=chat.preview?(chat.fromMe?'أنت: '+chat.preview:chat.preview):'ابدأ المحادثة';
     const number=chat.number?'<bdi dir="ltr">+'+esc(chat.number)+'</bdi>':'الرقم غير متاح';
     return `<article class="ch-row" data-jid="${esc(chat.jid)}" role="button" tabindex="0" aria-label="فتح محادثة ${esc(displayName)}">
-      <div class="ch-av"><img src="${esc(PIC(chat.jid))}" alt="" loading="lazy" onerror="this.style.display='none';this.parentNode.classList.add('noimg')"><span class="ch-initial">${initial(displayName,chat.number)}</span></div>
+      <div class="ch-av"><img data-cache-profile="${esc(chat.jid)}" alt="" loading="lazy" onerror="this.style.display='none';this.parentNode.classList.add('noimg')"><span class="ch-initial">${initial(displayName,chat.number)}</span></div>
       <div class="ch-main"><div class="ch-top"><b>${esc(displayName)}</b><span class="ch-time">${esc(timeOf(chat.lastTs))}</span></div><div class="ch-num">${number}</div><div class="ch-prev">${esc(preview)}</div></div>
-      <div class="ch-side"><button type="button" class="ch-gear" data-gear="${esc(chat.jid)}" aria-label="إعدادات ${esc(displayName)}" title="إعدادات الشخص"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>
+      <div class="ch-side"><button type="button" class="ch-gear" data-archive="${esc(chat.jid)}" aria-label="${chat.archived?'إلغاء الأرشفة':'أرشفة المحادثة'}" title="${chat.archived?'إلغاء الأرشفة':'أرشفة المحادثة'}">${chat.archived?'↥':'⌄'}</button><button type="button" class="ch-gear" data-gear="${esc(chat.jid)}" aria-label="إعدادات ${esc(displayName)}" title="إعدادات الشخص"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>
     </article>`;
   }
 
   function listHTML() {
     const needle = String(state.filter || '').toLowerCase();
-    const rows = state.chats.filter((chat) => !needle
+    const rows = state.chats.filter(chat=>Boolean(chat.archived)===state.showArchive).filter((chat) => !needle
       || String(chat.name || '').toLowerCase().includes(needle)
       || String(chat.number || '').includes(needle)
       || String(chat.preview || '').toLowerCase().includes(needle));
     if (!rows.length) {
-      if(!state.sourceNumberId)return '<div class="ch-empty"><b>اختر رقمك للشات</b>لن تُعرض محادثات رقم آخر تلقائياً.</div>';
+      if(!state.sourceNumberId)return '<div class="ch-empty"><b>تعذّر التحقق من الرقم</b>لم تُعرض أي محادثات.</div>';
+      if(state.showArchive)return '<div class="ch-empty">لا توجد محادثات مؤرشفة على هذا الجهاز.</div>';
       return `<div class="ch-empty">${state.chats.length
         ? '<b>∅ لا نتائج</b>جرّب بحثاً آخر.'
         : '<b>// لا محادثات بعد</b>أي شخص يراسلك سيظهر هنا تلقائياً.<br>ويمكنك إضافة شخص برقمه من الزر أعلى.'}</div>`;
@@ -160,7 +162,7 @@
   .ch-find{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid #ff203830;background:#08050a;
     color:#f4ece8;font:inherit;font-size:12.5px;font-family:ui-monospace,monospace;outline:none}
   .ch-find:focus{border-color:#ff2038aa;box-shadow:0 0 0 3px #ff20381f}
-  .ch-list{display:grid;gap:8px}
+  .ch-archive-toggle{border:0;background:transparent;color:var(--mut);font:inherit;text-align:right;padding:12px;cursor:pointer}.ch-list{display:grid;gap:8px}
   .ch-row{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:14px;cursor:pointer;
     border:1px solid #ff203826;border-right:3px solid #ff203866;background:linear-gradient(150deg,rgba(26,4,11,.92),rgba(8,5,9,.94));
     transition:border-color .14s,transform .12s,background .14s}
@@ -242,8 +244,9 @@
         <div class="tt"><b>الشات</b><small>${state.chats.length} محادثة · رسائلك</small></div>
         <button class="ch-add" id="ch-add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>إضافة رقم</span></button>
       </div>
-      <label class="ch-account"><span>رقم واتساب لهذا القسم</span><select id="ch-source" class="ch-find" dir="ltr"><option value="">اختر رقمك</option>${state.numbers.map(n=>`<option value="${esc(n.id)}" ${state.sourceNumberId===n.id?'selected':''}>${esc(n.label || n.number)} · ${n.connected?'متصل':'غير متصل'}</option>`).join('')}</select></label>
+
       <div class="ch-tools"><input class="ch-find" id="ch-find" type="search" placeholder="// ابحث باسم أو رقم أو نص رسالة…" value="${esc(state.filter)}"></div>
+      <button class="ch-archive-toggle" id="ch-archive-toggle" type="button">${state.showArchive?'← العودة للمحادثات':'▣ المؤرشفة على الجهاز · '+state.chats.filter(c=>c.archived).length}</button>
       <div id="ch-archive-warning" class="ch-msg" role="status" ${state.archiveWarning?'':'hidden'}>${esc(state.archiveWarning)}</div>
       <div class="ch-list" id="ch-list">${listHTML()}</div>
       ${state.message ? `<div class="ch-msg">${esc(state.message)}</div>` : ''}
@@ -261,26 +264,23 @@
   }
 
   function wire() {
-    const source=el('ch-source');
-    if(source)source.onchange=async event=>{
-      const id=String(event.target.value || '');
-      stopListLive();state.scopeEpoch+=1;state.sourceNumberId=id;window.dispatchEvent(new CustomEvent('chat-source-change',{detail:{sourceNumberId:id}}));state.chats=[];state.message='';state.archiveWarning=id?'جارٍ البحث عن المحادثات والأرشيف…':'';closeSheet();repaintList();
-      if(!id)return;
-      try { const out=await api('/api/wa/chats');state.chats=out.chats || [];state.archiveWarning=out.archiveWarning||'';repaintList(); }
-      catch(error){if(error?.code!=='CHAT_SCOPE_CHANGED' && id===state.sourceNumberId){state.archiveWarning='تعذر جلب المحادثات: '+error.message;repaintList();toast(error.message);}}
-      finally{if(id===state.sourceNumberId)startListLive();}
-    };
+    const archive=el('ch-archive-toggle');if(archive)archive.onclick=()=>{state.showArchive=!state.showArchive;paint(root)};
+    root?.querySelectorAll('[data-archive]').forEach(button=>button.onclick=async event=>{
+      event.stopPropagation();const chat=state.chats.find(c=>c.jid===button.dataset.archive);if(!chat||!state.account)return;
+      try{await window.LocalChatStore.setArchived(state.account,chat.jid,!chat.archived);chat.archived=!chat.archived;paint(root)}catch(error){toast('تعذّر حفظ الأرشفة على الجهاز: '+error.message)}
+    });
     const add=el('ch-add');if(add)add.onclick=()=>{if(!state.sourceNumberId){toast('اختر رقمك للشات أولاً');return;}openAddSheet();};
     const find = el('ch-find');
     if (find) {
       find.oninput = (event) => { state.filter = event.target.value.trim(); repaintList(); };
     }
+    root?.querySelectorAll('[data-cache-profile]').forEach(img=>{const account=state.account,jid=img.dataset.cacheProfile;if(!account)return;window.LocalFileCache?.resolve(account,'profile',jid,PIC(jid)).then(url=>{if(url&&img.isConnected&&account===state.account)img.src=url}).catch(()=>{if(img.isConnected){img.style.display='none';img.parentNode.classList.add('noimg')}})});
     root?.querySelectorAll('.ch-row').forEach((node) => {
       node.onclick = (event) => {
-        if (event.target.closest('[data-gear]')) return;
+        if (event.target.closest('[data-gear],[data-archive]')) return;
         openChat(node.dataset.jid);
       };
-      node.onkeydown = (event) => {if(event.target.closest('[data-gear]'))return;if(event.key==='Enter'||event.key===' '){event.preventDefault();openChat(node.dataset.jid)}};
+      node.onkeydown = (event) => {if(event.target.closest('[data-gear],[data-archive]'))return;if(event.key==='Enter'||event.key===' '){event.preventDefault();openChat(node.dataset.jid)}};
     });
     root?.querySelectorAll('[data-gear]').forEach((button) => {
       button.onclick = (event) => { event.stopPropagation(); openSettings(button.dataset.gear); };
@@ -351,11 +351,10 @@
   }
 
   async function openSettings(jid,sourceOverride,options={}) {
-    if(sourceOverride && sourceOverride!==state.sourceNumberId) {
-      const result=await api('/api/wa/chat/numbers');state.numbers=result.numbers || [];
-      if(!state.numbers.some(n=>n.id===sourceOverride))throw Error('الرقم غير متاح لحسابك');
-      state.scopeEpoch+=1;state.sourceNumberId=sourceOverride;state.chats=[];
-      const list=await api('/api/wa/chats');state.chats=list.chats || [];state.archiveWarning=list.archiveWarning||'';if(root)paint(root);
+    if(sourceOverride && sourceOverride!==state.sourceNumberId){
+      const verified=window.SingleAccountContext?.snapshot();if(!verified||verified.sourceNumberId!==sourceOverride)throw Error('تعذّر التحقق من رقم المحادثة');
+      state.scopeEpoch++;state.sourceNumberId=sourceOverride;state.account=verified;state.chats=[];
+      const list=await api('/api/wa/chats');await updateChats(list,verified);if(root?.isConnected&&(typeof TAB==='undefined'||TAB==='chats'))paint(root);
     }
     if(!state.sourceNumberId)throw Error('اختر رقمك للشات أولاً');
     const epoch=state.scopeEpoch;
@@ -364,7 +363,7 @@
       <p class="sub">// CONTACT_SETTINGS</p>
       <div class="ch-prof">
         <div class="av"><img src="${esc(PIC(jid))}" alt="" onerror="this.style.display='none'"><span style="font-size:24px;color:#ffb3bd">☠</span></div>
-        <div class="nm"><b id="ch-prof-name">${esc(chat.name)}</b><span>${chat.number ? '+'+esc(chat.number) : esc(jid)}</span>
+        <div class="nm"><b id="ch-prof-name">${esc(chat.name)}</b><span>${chat.number ? '+'+esc(chat.number) : 'الرقم غير متاح'}</span>
           <small id="ch-prof-about">جارٍ تحميل الملف…</small></div>
       </div>
       <label class="ch-field"><span>الاسم الذي تريده (يتقدّم على اسم واتساب)</span><input id="ch-edit-name" value="${esc(chat.customName || '')}" placeholder="${esc(chat.pushName || chat.name || '')}"></label>
@@ -438,23 +437,42 @@
     });
   }
 
+  async function updateChats(out,account){
+    if(!account||window.SingleAccountContext?.snapshot()?.sourceNumberId!==account.sourceNumberId)return;
+    const rows=Array.isArray(out.chats)?out.chats.filter(c=>/@(?:s\.whatsapp\.net|lid)$/i.test(String(c.jid||''))):[];
+    let warning=out.archiveWarning||'';
+    try{await window.LocalChatStore.saveChatList(account,rows);const cached=await window.LocalChatStore.listChats(account),byId=new Map(cached.map(c=>[c.jid,c]));
+      for(const row of rows)row.archived=!!byId.get(row.jid)?.archived;
+    }catch(e){warning=[warning,'لم تُحفظ القائمة على الجهاز: '+e.message].filter(Boolean).join(' · ')}
+    if(window.SingleAccountContext?.snapshot()?.sourceNumberId!==account.sourceNumberId)return;
+    state.chats=rows;state.archiveWarning=warning;
+  }
+  window.addEventListener('single-account-context',e=>{
+    const detail=e.detail||{},active=root?.isConnected&&(typeof TAB==='undefined'||TAB==='chats');
+    if(detail.status==='ready'&&state.blocked){state.blocked=false;if(active)setTimeout(()=>{if(root?.isConnected&&(typeof TAB==='undefined'||TAB==='chats'))void window.ChatsUI.render(root)},0);return;}
+    if(detail.status!=='blocked'&&!(detail.status==='ready'&&detail.changed&&state.sourceNumberId&&state.sourceNumberId!==detail.account?.sourceNumberId))return;
+    state.blocked=true;state.scopeEpoch++;state.renderEpoch++;state.sourceNumberId='';state.account=null;state.chats=[];window.ChatsUI?.stopAutoRefresh();
+    if(active){root.innerHTML=`<div class="ch-empty"><b>⚠ توقف عرض المحادثات</b>${esc(detail.message||'تغيّر الرقم المتصل')}<br><br><button class="ch-add" id="ch-retry">إعادة المحاولة</button></div>`;root.querySelector('#ch-retry')?.addEventListener('click',()=>window.ChatsUI.render(root));}
+  });
+
   window.ChatsUI = {
     getSelectedSource(){return state.sourceNumberId;},
     async render(view) {
-      window.ChatsUI.stopAutoRefresh();
-      root = view;
-      view.innerHTML = '<div class="ch-empty"><b>// SCANNING</b>جارٍ جلب المحادثات…</div>';
-      try {
-        const numberResult=await api('/api/wa/chat/numbers');
-        state.numbers=numberResult.numbers || [];
-        if(!state.numbers.some(n=>n.id===state.sourceNumberId)){state.scopeEpoch+=1;state.sourceNumberId='';}
-        state.chats=[];
-        if(state.sourceNumberId){const out=await api('/api/wa/chats');state.chats=out.chats || [];state.archiveWarning=out.archiveWarning||'';}
-        paint(view);
-        window.ChatsUI.startAutoRefresh();
-      } catch (error) {
-        view.innerHTML = `<div class="ch-empty"><b>⚠ فشل</b>${esc(error.message)}<br><br><button class="ch-add" id="ch-retry">إعادة المحاولة</button></div>`;
-        view.querySelector('#ch-retry')?.addEventListener('click', () => window.ChatsUI.render(view));
+      window.ChatsUI.stopAutoRefresh();root=view;const request=++state.renderEpoch;
+      view.innerHTML='<div class="ch-empty">جارٍ التحقق من رقم واتساب…</div>';
+      try{
+        const account=await window.SingleAccountContext.refresh();
+        if(request!==state.renderEpoch||!view.isConnected||!account)return;
+        if(state.sourceNumberId!==account.sourceNumberId){state.scopeEpoch++;state.chats=[];state.showArchive=false;}
+        state.blocked=false;state.account=account;state.sourceNumberId=account.sourceNumberId;
+        const out=await api('/api/wa/chats');if(request!==state.renderEpoch||!view.isConnected)return;
+        await updateChats(out,account);if(request!==state.renderEpoch||!view.isConnected)return;
+        paint(view);window.ChatsUI.startAutoRefresh();
+      }catch(error){
+        if(request!==state.renderEpoch||!view.isConnected)return;
+        state.blocked=true;state.scopeEpoch++;state.sourceNumberId='';state.account=null;state.chats=[];
+        view.innerHTML=`<div class="ch-empty"><b>⚠ لم تُعرض المحادثات</b>${esc(error.message)}<br><br><button class="ch-add" id="ch-retry">إعادة المحاولة</button></div>`;
+        view.querySelector('#ch-retry')?.addEventListener('click',()=>window.ChatsUI.render(view));
       }
     },
     // [FAST v8.59.0] تُنادى من واجهة المحادثة لحظة وصول رسالة، فلا تنتظر
@@ -466,10 +484,10 @@
       if (quiet && now - (state.lastRefresh || 0) < 250) return Promise.resolve();
       state.lastRefresh = now;
       state.refreshing = true;
-      return api('/api/wa/chats')
-        .then((out) => {
-          state.chats = out.chats || [];state.archiveWarning=out.archiveWarning||'';
-          if (root) repaintList();
+      const account=state.account;return api('/api/wa/chats')
+        .then(async(out) => {
+          await updateChats(out,account);
+          if (root && account===state.account) repaintList();
         })
         .catch(() => { })
         .finally(() => { state.refreshing = false; });

@@ -1,0 +1,32 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'/opt/playwright/node_modules/playwright');
+const fs=require('fs'),http=require('http'),path=require('path'),assert=require('assert/strict');
+(async()=>{
+ const basePath=path.join(__dirname,'..');const server=http.createServer((req,res)=>{const file=path.join(basePath,decodeURIComponent(new URL(req.url,'http://x').pathname==='/ ' ? '/index.html' : new URL(req.url,'http://x').pathname));if(!file.startsWith(basePath))return res.writeHead(403).end();fs.readFile(file,(err,data)=>{if(err)return res.writeHead(404).end();res.setHeader('Content-Type',file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'application/octet-stream');res.end(data)})});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'/opt/playwright/browsers/chromium-1247/chrome-linux64/chrome',args:['--no-sandbox']});
+ try{const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1});const errors=[];page.on('pageerror',e=>errors.push(e.message));let multiple=false,observed=[{id:'old',fromMe:false,mentioned:false}],apiRequests=[];
+ await page.addInitScript(()=>{window.BOT_API_URL=x=>x;window.MULTI_SERVER_ACTIVE=true});
+ await page.route('**/bridge-multi.js*',route=>route.fulfill({contentType:'application/javascript',body:''}));await page.route('**/bridge.js*',route=>route.fulfill({contentType:'application/javascript',body:''}));
+ await page.route('**/api/**',async route=>{const u=new URL(route.request().url()),p=u.pathname;apiRequests.push(u);let data={ok:true};
+  if(p==='/api/fw/overview')data={numbers:['249123456789'],groups:[],channels:[],rules:[],waConnected:true};
+  if(p==='/api/webapp/account')data={ok:true,id:'a'.repeat(32),name:'سيرفر'};
+  if(p==='/api/wa/chat/numbers')data={autoSelectionSafe:true,singleAccountVerified:true,numbers:[{id:'numA',number:'+249123456789',connected:true},...(multiple?[{id:'numB',number:'+249100000000',connected:true}]:[])]};
+  if(p==='/api/wa/chat/groups-list')data={ok:true,sourceNumberId:'numA',groups:[{jid:'120363000001@g.us',name:'مجموعة اختبار',preview:'رسالة مجموعة',lastTs:Date.now(),observed}]};
+  if(p==='/api/wa/chats')data={ok:true,chats:[{jid:'123456789@s.whatsapp.net',name:'أحمد',number:'123456789',preview:'رسالة خاصة',lastTs:Date.now()},{jid:'120363000001@g.us',name:'ليست خاصة'}]};
+  if(p==='/api/wa/chat/local-sync')data={ok:true,sourceNumberId:'numA',batches:[],nextOffset:null};
+  if(p==='/api/wa/chat/messages')data={ok:true,messages:[{id:'hello',text:'مرحباً',ts:Date.now(),jid:u.searchParams.get('jid')}],group:{name:'اختبار',connected:true},cursor:0};
+  if(p==='/api/wa/chat/account')data={ok:true,name:'حساب تجريبي',number:'+249123456789',connected:true};
+  if(p.includes('/pic')||p.endsWith('/stream')||p.endsWith('/wait'))return route.fulfill({status:404,contentType:'application/json',body:'{}'});
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
+ });
+ await page.goto('http://127.0.0.1:'+server.address().port+'/index.html?token=test&section=groups');
+ await page.getByText('مجموعة اختبار').waitFor({timeout:10000});observed=[...observed,{id:'new',fromMe:false,mentioned:true}];await page.evaluate(()=>GroupChatList.render(document.getElementById('view'),true));await page.locator('.gl-status span[title="ذكر منذ آخر فتح"]').waitFor();assert.equal(await page.locator('.gl-status span[title="رسائل رُصدت منذ آخر فتح"]').innerText(),'1');assert.ok(apiRequests.some(u=>u.pathname==='/api/wa/chat/groups-list'&&u.searchParams.get('singleAccount')==='1'));if(process.env.SCREENSHOT_PATH)await page.screenshot({path:process.env.SCREENSHOT_PATH});assert.equal(await page.locator('.tabs .tab:visible').count(),5);assert.equal(await page.locator('select#ch-source').count(),0);
+ await page.locator('.gl-row').click();await page.locator('#hck-bg').waitFor();await page.waitForFunction(()=>!document.querySelector('.gl-status span[title="ذكر منذ آخر فتح"]')); await page.getByText('مرحباً').first().waitFor();
+ multiple=true;await page.evaluate(()=>SingleAccountContext.refresh().catch(()=>{}));await page.locator('#hck-bg').waitFor({state:'detached'});await page.getByText(/توقف عرض المجموعات/).waitFor();
+ multiple=false;await page.getByRole('button',{name:'إعادة المحاولة'}).click();await page.getByText('مجموعة اختبار').waitFor();
+ await page.locator('.tabs [data-tab=chats]').click();await page.getByText('أحمد',{exact:true}).waitFor();assert.equal(await page.getByText('ليست خاصة').count(),0);assert.equal(await page.locator('#ch-source').count(),0);
+ await page.locator('[data-archive="123456789@s.whatsapp.net"]').click();await page.locator('#ch-archive-toggle').click();await page.getByText('أحمد',{exact:true}).waitFor();
+ await page.locator('.tabs [data-tab=you]').click();assert.equal(await page.locator('#view section[aria-label="أنت"]').count(),1);
+ await page.locator('.bot-menu-button').click();assert.equal(await page.locator('.bot-drawer select').count(),0);await page.locator('.bot-drawer [data-destination=settings]').click();await page.locator('#settings-open-local').click();await page.locator('#local-limit').fill('10');await page.locator('#local-limit-form button').click();await page.getByText('حُفظ الحد على الجهاز.').waitFor();
+ multiple=true;await page.locator('.tabs [data-tab=groups]').click();await page.getByText(/توقف عرض المجموعات/).waitFor();multiple=false;await page.evaluate(()=>SingleAccountContext.refresh());await page.getByText('مجموعة اختبار').waitFor();assert.deepEqual(errors,[]);console.log('PASS primary tabs, group list, separate direct list, device archive, storage limit, multiple-session stop');
+ }finally{await browser.close();server.closeAllConnections?.();await new Promise(r=>server.close(r))}
+})().catch(e=>{console.error(e);process.exitCode=1});

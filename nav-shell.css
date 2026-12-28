@@ -29,3 +29,32 @@ body.bot-drawer-open .bot-drawer{transform:translateX(0);visibility:visible}
 .bot-drawer-list button[aria-current=page]{background:var(--card2);color:var(--acc);font-weight:800}.bot-drawer-list button[aria-current=page] .tab-icon{color:var(--acc)}
 .bot-menu-button:focus-visible,.bot-drawer button:focus-visible,.bot-account-choice:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.bot-drawer,.bot-drawer-shade{transition:none}}
+/* Five fixed primary destinations; other sections remain in the side drawer. */
+:is(html,html[data-theme]) body .tabs{overflow:hidden;display:flex;justify-content:space-around;border-radius:0}
+:is(html,html[data-theme]) body .tabs .tab{display:none}
+:is(html,html[data-theme]) body .tabs .tab:is([data-tab=chats],[data-tab=status],[data-tab=groups],[data-tab=replies],[data-tab=you]){display:flex;flex:1 1 0;min-width:0}
+body .tabs [data-tab=status] .tab-label{font-size:0}
+body .tabs [data-tab=status] .tab-label::after{content:'التحديثات';font-size:10px}
+body .tabs [data-tab=chats] .tab-label{font-size:0}
+body .tabs [data-tab=chats] .tab-label::after{content:'الدردشات';font-size:10px}
+body .tabs [data-tab=replies] .tab-label{font-size:0}
+body .tabs [data-tab=replies] .tab-label::after{content:'الردود';font-size:10px}
+/* The default chat-list surface follows the dark WhatsApp-inspired layout;
+   other selected themes and all management sections keep their own palettes. */
+html[data-theme=dark] body.chat-home{--bg:#0b141a;--card:#0b141a;--card2:#202c33;--line:#26363d;--txt:#e9edef;--mut:#8696a0;--acc:#00a884;--accD:#09251c;background:#0b141a;color:var(--txt)}
+html[data-theme] body.chat-home .hdr{background:var(--card);box-shadow:none;border:0;padding-bottom:4px}
+html[data-theme] body.chat-home .brandicon,html[data-theme] body.chat-home .brandeyebrow,html[data-theme] body.chat-home .hdr .sub{display:none}
+html[data-theme] body.chat-home .hdr h1{font-size:22px;font-weight:650}
+html[data-theme] body.chat-home .bot-menu-button,html[data-theme] body.chat-home .header-refresh{background:transparent;border:0}
+html[data-theme] body.chat-home .srch{margin-top:6px;margin-bottom:8px}
+html[data-theme] body.chat-home .srch input{border:0;border-radius:24px;background:var(--card2);min-height:43px;box-shadow:none}
+html[data-theme] body.chat-home .tabs{border-radius:0;border-width:1px 0 0;background:var(--card);box-shadow:none}
+html[data-theme] body.chat-home .tab.act{border-radius:24px;background:color-mix(in srgb,var(--acc) 27%,var(--card));color:var(--txt);border-color:transparent;box-shadow:none}
+html[data-theme] body.chat-home .ch-head{padding:7px 0;border:0;background:transparent;box-shadow:none}
+html[data-theme] body.chat-home .ch-head .ch-emblem,html[data-theme] body.chat-home .ch-head small,html[data-theme] body.chat-home .ch-num{display:none}
+html[data-theme] body.chat-home .ch-list{gap:0}
+html[data-theme] body.chat-home .ch-row{padding:11px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none;min-height:79px}
+html[data-theme] body.chat-home .ch-row:hover{background:var(--card2);transform:none}
+html[data-theme] body.chat-home .ch-av{border-radius:50%;border:0;width:56px;height:56px}
+html[data-theme] body.chat-home .ch-find{border-radius:24px}
+html[data-theme] body.chat-home{min-height:100vh}
