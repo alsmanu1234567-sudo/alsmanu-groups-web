@@ -1,15 +1,15 @@
-// Best-effort foreground sync of the server's bounded recent log.
+// Best-effort foreground sync of direct-chat recent logs. Group messages use targeted new-ID sync.
 // Nothing runs when the browser has suspended/closed the WebAPK.
 (()=>{'use strict';
  let busy=false,warned=false,timer=null;
  const same=(a,b)=>!!a&&!!b&&a.serverId===b.serverId&&a.phone===b.phone&&a.sourceNumberId===b.sourceNumberId;
  async function sync(){
-  if(busy||document.hidden)return;const scope=window.SingleAccountContext?.snapshot();if(!scope)return;busy=true;
+  if(busy||document.hidden)return;const scope=window.SingleAccountContext?.snapshot();if(!scope)return;void window.GroupChatList?.syncBackground?.();busy=true;
   const alive=()=>!document.hidden&&same(scope,window.SingleAccountContext?.snapshot());
   const headers={'x-webapp-token':sessionStorage.getItem('fw_token')||new URLSearchParams(location.search).get('token')||window.TOKEN||''};
   try{
    let offset=0,pages=0;do{
-    const query=new URLSearchParams({sourceNumberId:scope.sourceNumberId,offset:String(offset)}),r=await fetch('/api/wa/chat/local-sync?'+query,{headers,cache:'no-store'}),data=await r.json();
+    const query=new URLSearchParams({sourceNumberId:scope.sourceNumberId,offset:String(offset),kind:'direct'}),r=await fetch('/api/wa/chat/local-sync?'+query,{headers,cache:'no-store'}),data=await r.json();
     if(!r.ok||data.error)throw Error(data.error||'فشلت مزامنة السجل');if(!alive()||data.sourceNumberId!==scope.sourceNumberId)return;
     if(!Array.isArray(data.batches))throw Error('استجابة السجل غير صالحة');
     for(const batch of data.batches){if(!alive())return;if(!batch?.jid||!Array.isArray(batch.messages))continue;await window.LocalChatStore.saveMessages(scope,batch.jid,batch.messages)}

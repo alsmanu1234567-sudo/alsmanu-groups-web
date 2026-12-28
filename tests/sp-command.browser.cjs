@@ -13,6 +13,7 @@ const fs=require('fs'),http=require('http'),path=require('path'),assert=require(
   if(p==='/api/wa/chat/groups-list')data={ok:true,sourceNumberId:'numA',groups:[{jid:'120363000001@g.us',name:'مجموعة اختبار',preview:process.env.TEST_OVERFLOW?'هذه رسالة تجريبية طويلة جدا لمعاينة المحادثات '.repeat(25):'رسالة مجموعة',lastTs:Date.now(),observed}]};
   if(p==='/api/wa/chats')data={ok:true,chats:[{jid:'123456789@s.whatsapp.net',name:'أحمد',number:'123456789',preview:process.env.TEST_OVERFLOW?'نص_متصل_طويل_جداً_لاختبار_العرض_'.repeat(50):'رسالة خاصة',lastTs:Date.now()},{jid:'234567890@s.whatsapp.net',name:'🎀 اختبار',preview:'صباح الخير',lastTs:Date.now()},{jid:'120363000001@g.us',name:'ليست خاصة'}]};
   if(p==='/api/wa/chat/local-sync')data={ok:true,sourceNumberId:'numA',batches:[],nextOffset:null};
+  if(p==='/api/wa/chat/group-new-messages')data={ok:true,sourceNumberId:'numA',batches:route.request().postDataJSON().batches.map(b=>({jid:b.jid,messages:b.ids.map(id=>({id,text:'رسالة محفوظة'}))})),missing:[]};
   if(p==='/api/wa/chat/messages')data={ok:true,messages:[{id:'hello',text:'مرحباً',ts:Date.now(),jid:u.searchParams.get('jid')}],group:{name:'اختبار',connected:true},cursor:0};
   if(p==='/api/wa/chat/account')data={ok:true,name:'حساب تجريبي',number:'+249123456789',connected:true};
   if(p.includes('/pic')||p.endsWith('/stream')||p.endsWith('/wait'))return route.fulfill({status:404,contentType:'application/json',body:'{}'});

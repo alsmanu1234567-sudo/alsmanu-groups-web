@@ -139,7 +139,7 @@
   .hck-meta .hck-ticks{margin-left:auto;display:inline-flex;align-items:center;gap:3px;font-size:11px;letter-spacing:-1.5px;color:#9d7f86}
   .hck-ticks.delivered{color:#efe4e2}
   .hck-ticks.read{color:#5ec8ff;text-shadow:0 0 8px #5ec8ff77}
-  .hck-ticks.played{color:#8bff3d;text-shadow:0 0 8px #8bff3d66}
+  html #hck-bg .hck-meta .hck-ticks.read,html #hck-bg .hck-meta .hck-ticks.played{color:#72d6ff;text-shadow:none}
   .hck-count{font-family:ui-monospace,monospace;font-size:9px;letter-spacing:0;color:#8f7a80;margin-left:4px}
   #hck-bg button.hck-count{border:0;background:transparent;padding:3px;color:var(--acc,#9dd6c1);text-decoration:underline;cursor:pointer;font:inherit;font-size:10px}
   .hck-edit-button svg{width:16px;height:16px;display:block}
@@ -481,14 +481,17 @@
     tray.querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>img.remove()));
   }
 
+  let lastSeenNoticeKey=null,lastSeenNoticeUntil=0,lastSeenNoticeTimer=null;
   function setContactPresence(row){
     if(state.kind!=='direct' || !row || Number(row.at||0)<Number(state.presence?.at||0))return;
-    state.presence=row;paintTyping();
+    state.presence=row;
+    if(row.lastSeen && Number(row.lastSeen)!==lastSeenNoticeKey){lastSeenNoticeKey=Number(row.lastSeen);lastSeenNoticeUntil=Date.now()+2000;clearTimeout(lastSeenNoticeTimer);const epoch=state.scopeEpoch;lastSeenNoticeTimer=setTimeout(()=>{if(epoch===state.scopeEpoch)paintTyping()},2050)}
+    paintTyping();
   }
   function presenceLabel(){
     const row=state.presence;if(!row)return 'حالة الاتصال غير متاحة';
     if(Date.now()-Number(row.at||0)<=60000 && ['available','composing','recording'].includes(row.status))return 'متصل الآن';
-    if(row.lastSeen){try{return 'آخر ظهور '+new Date(Number(row.lastSeen)).toLocaleString('ar',{dateStyle:'short',timeStyle:'short'});}catch{}}
+    if(row.lastSeen){try{return (Date.now()<lastSeenNoticeUntil?'آخر ظهور ':'')+new Date(Number(row.lastSeen)).toLocaleString('ar',{dateStyle:'short',timeStyle:'short'});}catch{}}
     return 'حالة الاتصال غير متاحة';
   }
   async function subscribePresence(){
@@ -521,14 +524,15 @@
   function receiptOf(message) {
     return state.receipts[String(message?.id)] || message?.receipt || null;
   }
+  const trustedAck=m=>m?.ackVersion===2&&Number.isInteger(Number(m.ack))?Math.max(0,Math.min(4,Number(m.ack))):0;
   function ticksFor(message) {
     if (!message?.fromMe) return '';
     const receipt = receiptOf(message);
-    const ack = Math.max(Number(message.ack) || 0, Number(receipt?.ack) || 0);
+    const ack = Math.max(trustedAck(message), trustedAck(receipt));
     const cls = ack >= 4 ? 'played' : ack >= 3 ? 'read' : ack >= 2 ? 'delivered' : '';
     const title = ack >= 4 ? 'شُغّلت' : ack >= 3 ? 'قُرئت' : ack >= 2 ? 'وصلت' : ack >= 1 ? 'أُرسلت' : 'قيد الإرسال';
     // الأعداد تأتي من إيصالات الأعضاء الحقيقية فقط (لا تخمين)
-    const counts = receipt && (receipt.read || receipt.delivered)
+    const counts = receipt?.ackVersion===2 && (receipt.read || receipt.delivered)
       ? `${receipt.read ? (state.kind==='group'?`<button type="button" class="hck-count" data-readers aria-label="عرض من قرأ الرسالة">قرأ ${Number(receipt.read)||0}</button>`:`<span class="hck-count">قرأ ${Number(receipt.read)||0}</span>`) : ''}${receipt.read && receipt.delivered ? ' · ' : ''}${receipt.delivered ? `<span class="hck-count">وصل ${Number(receipt.delivered)||0}</span>` : ''}`
       : '';
     return `<span class="hck-ticks ${cls}" title="${title}">${TICK_LABEL[Math.min(4, ack)] || '✓'}</span>${counts}`;
@@ -1719,7 +1723,7 @@
   function lastTsOf() { return state.messages.reduce((max, m) => m.pending ? max : Math.max(max, chatTimestamp(m.ts)), 0); }
   function mergeReceipts(map) {
     if (!map || typeof map !== 'object') return;
-    Object.assign(state.receipts, map);
+    for(const [id,row] of Object.entries(map)){if(row?.ackVersion!==2)continue;const old=state.receipts[id];state.receipts[id]={...old,...row,ack:Math.max(trustedAck(old),trustedAck(row)),ackVersion:2};}
   }
   // [FAST v8.59.0] أي رسالة تصل تُحدّث قائمة قسم الشات فوراً بدل انتظار
   // المؤقّت الدوري (30 ثانية) — وهو السبب الأكبر في إحساس «الرسائل بطيئة».
@@ -1777,7 +1781,7 @@
         edited: Boolean(message.edited ?? current.edited),
         originalText: message.originalText ?? current.originalText ?? null,
         editedAt: message.editedAt ?? current.editedAt ?? null,
-        ack: Math.max(Number(current.ack || 0), Number(message.ack || 0)),
+        ack: Math.max(trustedAck(current), trustedAck(message)), ackVersion:2,
       });
       saveLocalMessages([state.messages[index]]);render(state.messages, true);
       return;
@@ -1786,21 +1790,16 @@
     saveLocalMessages([message]);render(state.messages, true);
   }
   function onReceipt(payload) {
-    if (!payload || !payload.id) return;
-    const id = String(payload.id);
-    const next = { ...(state.receipts[id] || {}), ...(payload.receipt || {}), ack: Math.max(Number(state.receipts[id]?.ack || 0), Number(payload.receipt?.ack || 0), Number(payload.ack || 0)) };
-    state.receipts[id] = next;
-    const message = state.messages.find((m) => String(m.id) === id);
-    if (message) { message.receipt = next; message.ack = Math.max(Number(message.ack || 0), Number(next.ack || 0)); render(state.messages, true); }
+    if (!payload?.id || payload.receipt?.ackVersion!==2) return;
+    const id=String(payload.id),old=state.receipts[id],r=payload.receipt;
+    const next={...old,...r,ack:Math.max(trustedAck(old),trustedAck(r)),ackVersion:2};state.receipts[id]=next;
+    const message=state.messages.find(m=>String(m.id)===id);
+    if(message){message.receipt=next;message.ack=Math.max(trustedAck(message),trustedAck(next));message.ackVersion=2;saveLocalMessages([message]);render(state.messages,true)}
   }
   function onAck(payload) {
-    pokeChatsList();
-    const message = state.messages.find((m) => String(m.id) === String(payload.id));
-    if (message && Number(payload.ack) > Number(message.ack || 0)) {
-      message.ack = Number(payload.ack);
-      state.receipts[String(message.id)] = { ...(state.receipts[String(message.id)] || {}), ack: Number(payload.ack) };
-      render(state.messages, true);
-    }
+    if(payload?.ackVersion!==2)return;pokeChatsList();
+    const message=state.messages.find(m=>String(m.id)===String(payload.id));
+    if(message&&trustedAck(payload)>trustedAck(message)){message.ack=trustedAck(payload);message.ackVersion=2;state.receipts[String(message.id)]={...(state.receipts[String(message.id)]||{}),ack:message.ack,ackVersion:2};saveLocalMessages([message]);render(state.messages,true)}
   }
 
   // [FAST v8.59.0] علامة خفيفة للرسائل الجديدة (بلا صوت مزعج): تُظهر شارة في
@@ -1970,7 +1969,7 @@
         edited: Boolean(item.edited ?? old.edited),
         originalText: item.originalText ?? old.originalText ?? null,
         editedAt: item.editedAt ?? old.editedAt ?? null,
-        ack: Math.max(Number(old.ack || 0), Number(item.ack || 0)),
+        ack: Math.max(trustedAck(old), trustedAck(item)), ackVersion:2,
       });
     };
     (current || []).forEach(put);
@@ -3087,7 +3086,7 @@
     state.name = String(name || jid);
     state.sourceNumberId=String(sourceNumberId);state.localScope=verified;
     state.phoneNumber = ''; // only the server-verified source may populate this
-    closeImageSearch();closeAdultImageSearch();state.messages = [];state.archiveHasMore=false;state.archiveLoadingOlder=false;state.searchContext=false;state.presence=null;state.lastPresenceSubscribe=0;typingList=[];if(typingClearTimer)clearTimeout(typingClearTimer);if(state.presenceTimer)clearInterval(state.presenceTimer);
+    closeImageSearch();closeAdultImageSearch();clearTimeout(lastSeenNoticeTimer);lastSeenNoticeKey=null;lastSeenNoticeUntil=0;state.messages = [];state.archiveHasMore=false;state.archiveLoadingOlder=false;state.searchContext=false;state.presence=null;state.lastPresenceSubscribe=0;typingList=[];if(typingClearTimer)clearTimeout(typingClearTimer);if(state.presenceTimer)clearInterval(state.presenceTimer);
     state.receipts = {};state.groupProfile=null;state.avatarKey='';state.seen.clear();state.groupProfileRequest=(state.groupProfileRequest || 0)+1;
     setReply(null);closeReactionSheet();
     const oldInput=el('hck-in');if(oldInput)oldInput.value='';
@@ -3127,7 +3126,7 @@
     closeMemberSheet();
     closeStream(true);
     stopWatchdog();
-    if(state.presenceTimer){clearInterval(state.presenceTimer);state.presenceTimer=null;}state.presence=null;typingList=[];if(typingClearTimer){clearTimeout(typingClearTimer);typingClearTimer=null;}
+    if(state.presenceTimer){clearInterval(state.presenceTimer);state.presenceTimer=null;}clearTimeout(lastSeenNoticeTimer);lastSeenNoticeKey=null;lastSeenNoticeUntil=0;state.presence=null;typingList=[];if(typingClearTimer){clearTimeout(typingClearTimer);typingClearTimer=null;}
     state.lpBusy = false;
     try { if (state.rec?.state === 'recording') state.rec.stop(); } catch { }
     state.rec = null;

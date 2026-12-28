@@ -34,11 +34,11 @@
  }
  function cursorAll(index,key,cb){const req=index.openCursor(IDBKeyRange.only(key));req.onsuccess=()=>{const c=req.result;if(c){cb(c.value,c);c.continue()}};}
  function byteSize(value){return new TextEncoder().encode(JSON.stringify(value)).length;}
- const allowedMessage=['id','jid','senderKey','ts','timestampSource','fromMe','name','participant','participantAlt','remoteJidAlt','type','text','rich','silent','fileName','mimetype','fileLength','seconds','hasMedia','reactions','revoked','revokedAt','edited','editedAt','originalText','translated','translatedAt','mentions','replyTo','replyPreview','ack','messageOrder','transcript','transcriptAt'];
+ const allowedMessage=['id','jid','senderKey','ts','timestampSource','fromMe','name','participant','participantAlt','remoteJidAlt','type','text','rich','silent','fileName','mimetype','fileLength','seconds','hasMedia','reactions','revoked','revokedAt','edited','editedAt','originalText','translated','translatedAt','mentions','replyTo','replyPreview','ack','ackVersion','messageOrder','transcript','transcriptAt'];
  function stripSecrets(key,value){if(/^(?:raw|token|authorization|password|mediaKey|directPath|url)$/i.test(key))return undefined;return value;}
  function safeMessage(message,jid){
   if(!message||!validId(String(message.id||'')))throw Error('معرّف الرسالة غير صالح');
-  const out={};for(const key of allowedMessage)if(message[key]!==undefined)out[key]=message[key];out.id=String(message.id);out.jid=jid;
+  const out={id:String(message.id),jid};for(const key of allowedMessage)if(key!=='id'&&key!=='jid'&&message[key]!==undefined)out[key]=message[key];
   const text=JSON.stringify(out,stripSecrets);if(!text||text.length>300000)throw Error('الرسالة أكبر من حد التخزين المحلي');return JSON.parse(text);
  }
  async function saveMessages(input,jid,messages){
@@ -48,7 +48,7 @@
    return {id:String(m.id),remove:m.revoked===true||m.viewOnce===true||m.type==='view-once'||m.type==='viewOnce',value:m.revoked||m.viewOnce||m.type==='view-once'||m.type==='viewOnce'?null:safeMessage(m,jid)};
   });
   return transaction(db,['messages','media'],'readwrite',(tx,done)=>{
-   const st=tx.objectStore('messages'),removed=new Set(),result={written:0,skipped:0};for(const item of items){const key=JSON.stringify([scope.key,jid,item.id]);if(item.remove){st.put({key,scope:scope.key,jid,id:item.id,tombstone:true,size:0,updatedAt:Date.now()});removed.add(item.id)}else{const req=st.get(key);req.onsuccess=()=>{if(req.result?.tombstone){result.skipped++;return;}st.put({key,scope:scope.key,jid,id:item.id,data:item.value,size:byteSize(item.value),updatedAt:Date.now()});result.written++}}}
+   const st=tx.objectStore('messages'),removed=new Set(),result={written:0,skipped:0};for(const item of items){const key=JSON.stringify([scope.key,jid,item.id]);if(item.remove){st.put({key,scope:scope.key,jid,id:item.id,tombstone:true,size:0,updatedAt:Date.now()});removed.add(item.id)}else{const req=st.get(key);req.onsuccess=()=>{if(req.result?.tombstone){result.skipped++;return;}let data=item.value;const prior=req.result?.data;if(prior?.ackVersion===2&&(data.ackVersion!==2||Number(prior.ack)>Number(data.ack)))data=safeMessage({...data,ack:prior.ack,ackVersion:2},jid);if(prior&&JSON.stringify(prior)===JSON.stringify(data)){result.skipped++;return}st.put({key,scope:scope.key,jid,id:item.id,data,size:byteSize(data),updatedAt:Date.now()});result.written++}}}
    if(removed.size)cursorAll(tx.objectStore('media').index('scope'),scope.key,(record,cursor)=>{if(record.kind==='media'&&record.jid===jid&&removed.has(record.messageId))cursor.delete()});
    done(result);
   });
@@ -57,11 +57,15 @@
   const scope=scopeOf(input);jid=String(jid||'');if(!validId(jid))throw Error('معرّف المحادثة غير صالح');const db=await open();
   return transaction(db,['messages'],'readonly',(tx,done)=>{const result=[];cursorAll(tx.objectStore('messages').index('scope'),scope.key,r=>{if(r.jid===jid&&!r.tombstone&&r.data)result.push(r.data)});done(result);});
  }
+ async function storedMessageIds(input,jid,ids){
+  const scope=scopeOf(input);jid=String(jid||'');if(!validId(jid)||!Array.isArray(ids)||ids.length>60||ids.some(id=>!validId(String(id||''))))throw Error('معرّفات الرسائل غير صالحة');
+  const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction('messages','readonly'),store=tx.objectStore('messages'),found=[];for(const id of new Set(ids)){const key=JSON.stringify([scope.key,jid,String(id)]),req=store.getKey(key);req.onsuccess=()=>{if(req.result!==undefined)found.push(String(id))}}tx.oncomplete=()=>resolve(found);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('تعذّر فحص الرسائل المحفوظة'))});
+ }
  async function saveChatList(input,chats){
   const scope=scopeOf(input);if(!Array.isArray(chats)||chats.length>5000)throw Error('قائمة المحادثات غير صالحة');
-  const whitelist=['jid','name','number','preview','fromMe','lastTs','count','archived','unreadCount','mentioned'];
+  const whitelist=['jid','name','number','preview','fromMe','lastTs','count','archived','unreadCount','mentioned','membership'];
   const clean=chats.map(chat=>{if(!validId(String(chat?.jid||'')))throw Error('معرّف المحادثة غير صالح');let out={};for(const k of whitelist)if(chat[k]!==undefined)out[k]=chat[k];out=JSON.parse(JSON.stringify(out,stripSecrets));if(byteSize(out)>30000)throw Error('بيانات محادثة كبيرة جداً');return out});
-  const db=await open();return transaction(db,['chats'],'readwrite',(tx,done)=>{const st=tx.objectStore('chats');for(const data of clean){const key=JSON.stringify([scope.key,data.jid]),req=st.get(key);req.onsuccess=()=>{for(const field of ['archived','favorite','unreadTracking','unreadCursor','unreadCount','unreadMention','unreadGap'])if(req.result?.data?.[field]!==undefined)data[field]=req.result.data[field];st.put({key,scope:scope.key,data,size:byteSize(data),updatedAt:Date.now()})}}done({written:clean.length})});
+  const db=await open();return transaction(db,['chats'],'readwrite',(tx,done)=>{const st=tx.objectStore('chats');for(const data of clean){const key=JSON.stringify([scope.key,data.jid]),req=st.get(key);req.onsuccess=()=>{for(const field of ['archived','favorite','unreadTracking','unreadCursor','unreadCount','unreadMention','unreadGap'])if(req.result?.data?.[field]!==undefined)data[field]=req.result.data[field];const prior=req.result?.data;if(prior&&Number(prior.lastTs)>Number(data.lastTs||0)){for(const field of ['lastTs','preview','fromMe'])data[field]=prior[field]}if(!prior||JSON.stringify(prior)!==JSON.stringify(data))st.put({key,scope:scope.key,data,size:byteSize(data),updatedAt:Date.now()})}}done({written:clean.length})});
  }
  async function listChats(input){const scope=scopeOf(input),db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction('chats','readonly'),items=[];cursorAll(tx.objectStore('chats').index('scope'),scope.key,r=>items.push(r.data));tx.oncomplete=()=>resolve(items);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('تعذّر قراءة المحادثات'))});}
  // Counts are device-observed after the first baseline; an evicted server window
@@ -70,7 +74,7 @@
   const scope=scopeOf(input);if(!Array.isArray(groups)||groups.length>5000)throw Error('بيانات المجموعات غير صالحة');
   for(const group of groups){if(!validId(String(group?.jid||''))||!Array.isArray(group.observed)||group.observed.length>1000||group.observed.some(m=>!validId(String(m?.id||''))))throw Error('سجل غير المقروء غير صالح')}
   const db=await open();return transaction(db,['chats'],'readwrite',(tx,done)=>{const st=tx.objectStore('chats'),result={updated:0};
-   for(const group of groups){const key=JSON.stringify([scope.key,group.jid]),req=st.get(key);req.onsuccess=()=>{const record=req.result;if(!record)return;const data=record.data,list=group.observed,last=list[list.length-1]?.id||'';
+   for(const group of groups){const key=JSON.stringify([scope.key,group.jid]),req=st.get(key);req.onsuccess=()=>{const record=req.result;if(!record)return;const data=record.data,before=JSON.stringify(record.data),list=group.observed,last=list[list.length-1]?.id||'';
     if(!data.unreadTracking){data.unreadTracking=true;data.unreadCursor=last;data.unreadCount=0;data.unreadMention=false;data.unreadGap=false;}
     else if(group.jid===openJid){data.unreadCursor=last||data.unreadCursor||'';data.unreadCount=0;data.unreadMention=false;data.unreadGap=false;}
     else{const index=data.unreadCursor?list.findIndex(m=>m.id===data.unreadCursor):-1;
@@ -78,7 +82,7 @@
       else{for(const m of list.slice(index+1)){if(!m.fromMe&&!m.silent){data.unreadCount=(Number(data.unreadCount)||0)+1;if(m.mentioned)data.unreadMention=true;}}}
       if(last)data.unreadCursor=last;
     }
-    record.size=byteSize(data);record.updatedAt=Date.now();st.put(record);result.updated++;
+    if(JSON.stringify(data)!==before){record.size=byteSize(data);record.updatedAt=Date.now();st.put(record);result.updated++}
    }}done(result);
   });
  }
@@ -86,6 +90,11 @@
   const scope=scopeOf(input);jid=String(jid||'');latestId=String(latestId||'');if(!validId(jid)||(latestId&&!validId(latestId)))throw Error('معرّف المجموعة غير صالح');
   const db=await open();return transaction(db,['chats'],'readwrite',(tx,done)=>{const st=tx.objectStore('chats'),key=JSON.stringify([scope.key,jid]),req=st.get(key);req.onsuccess=()=>{const record=req.result;if(!record)return;record.data.unreadTracking=true;record.data.unreadCount=0;record.data.unreadMention=false;record.data.unreadGap=false;if(latestId)record.data.unreadCursor=latestId;record.size=byteSize(record.data);record.updatedAt=Date.now();st.put(record)};done({marked:true})});
  }
+ // Version is committed only after changed rows and unread cursors are saved.
+ const groupVersionKey=scope=>JSON.stringify([scope.key,'group-list-version']);
+ async function getGroupVersion(input){const scope=scopeOf(input),db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction('config','readonly'),req=tx.objectStore('config').get(groupVersionKey(scope));tx.oncomplete=()=>resolve(req.result?.version||'');tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('تعذّر قراءة إصدار المجموعات'))})}
+ async function setGroupVersion(input,version){const scope=scopeOf(input);version=String(version||'');if(version&&!/^[a-f0-9]{64}$/.test(version))throw Error('إصدار المجموعات غير صالح');const db=await open();return transaction(db,['config'],'readwrite',(tx,done)=>{tx.objectStore('config').put({key:groupVersionKey(scope),scope:scope.key,version});done()})}
+ async function markGroupsAbsent(input,items){const scope=scopeOf(input);if(!Array.isArray(items)||items.length>5000)throw Error('معرّفات المجموعات غير صالحة');const unique=new Map();for(const item of items){const jid=String(typeof item==='string'?item:item?.jid||''),reason=typeof item==='string'?'unknown':String(item?.reason||'unknown');if(!/^[A-Za-z0-9._-]{1,100}@g\.us$/i.test(jid)||!['kicked','left','unknown'].includes(reason))throw Error('معرّفات المجموعات غير صالحة');unique.set(jid,reason)}const db=await open();return transaction(db,['chats'],'readwrite',(tx,done)=>{const store=tx.objectStore('chats');for(const [jid,reason] of unique){const req=store.get(JSON.stringify([scope.key,jid]));req.onsuccess=()=>{const row=req.result;if(!row?.data)return;const prior=row.data.membershipReason,chosen=reason==='unknown'&&prior?prior:reason;if(row.data.membership!=='absent'||prior!==chosen){row.data.membership='absent';row.data.membershipReason=chosen;row.updatedAt=Date.now();row.size=byteSize(row.data);store.put(row)}}}done()})}
  async function setFavorite(input,jid,favorite){
   const scope=scopeOf(input);jid=String(jid||'');if(!validId(jid))throw Error('معرّف المحادثة غير صالح');
   const db=await open();return transaction(db,['chats'],'readwrite',(tx,done)=>{const st=tx.objectStore('chats'),key=JSON.stringify([scope.key,jid]),req=st.get(key);req.onsuccess=()=>{if(!req.result){tx.abort();return;}const record=req.result;record.data.favorite=!!favorite;record.size=byteSize(record.data);record.updatedAt=Date.now();st.put(record)};done({favorite:!!favorite})});
@@ -122,8 +131,8 @@
  }
  async function clear(input,names){
   const scope=scopeOf(input),set=new Set(Array.isArray(names)?names:[]);if(!set.size||[...set].some(x=>!['messages','chats','media','profile'].includes(x)))throw Error('اختر البيانات المحلية المراد تنظيفها');
-  const targets=[...(set.has('messages')?['messages']:[]),...(set.has('chats')?['chats']:[]),...((set.has('media')||set.has('profile')||set.has('messages'))?['media']:[])],db=await open();
-  return transaction(db,targets,'readwrite',(tx,done)=>{const result={deleted:0};for(const name of targets)cursorAll(tx.objectStore(name).index('scope'),scope.key,(r,c)=>{if(name!=='media'||set.has(r.kind)||(set.has('messages')&&r.kind==='media')){c.delete();result.deleted++}});done(result);});
+  const targets=[...(set.has('messages')?['messages']:[]),...(set.has('chats')?['chats']:[]),...((set.has('media')||set.has('profile')||set.has('messages'))?['media']:[]),...(set.has('chats')?['config']:[])],db=await open();
+  return transaction(db,targets,'readwrite',(tx,done)=>{const result={deleted:0};for(const name of targets)cursorAll(tx.objectStore(name).index('scope'),scope.key,(r,c)=>{if(name==='config'){if(r.key===groupVersionKey(scope)){c.delete();result.deleted++}return}if(name!=='media'||set.has(r.kind)||(set.has('messages')&&r.kind==='media')){c.delete();result.deleted++}});done(result);});
  }
- root.LocalChatStore=Object.freeze({scopeOf,saveMessages,readMessages,saveChatList,listChats,setArchived,setFavorite,observeGroupUnread,markGroupRead,setMediaLimit,getMediaLimit,saveMedia,readMedia,stats,clear,requestPersistence:async()=>!!(await root.navigator?.storage?.persist?.())});
+ root.LocalChatStore=Object.freeze({scopeOf,saveMessages,readMessages,storedMessageIds,saveChatList,listChats,getGroupVersion,setGroupVersion,markGroupsAbsent,setArchived,setFavorite,observeGroupUnread,markGroupRead,setMediaLimit,getMediaLimit,saveMedia,readMedia,stats,clear,requestPersistence:async()=>!!(await root.navigator?.storage?.persist?.())});
 })(typeof window!=='undefined'?window:globalThis);
