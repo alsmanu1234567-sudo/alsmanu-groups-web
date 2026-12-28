@@ -11,7 +11,7 @@ const root=path.join(__dirname,'..'),a='a'.repeat(32),b='b'.repeat(32),tokenA='a
    const origSetTimeout=window.setTimeout;window.setTimeout=(fn,n,...rest)=>origSetTimeout(fn,n===5000?15:n,...rest);
    const record=x=>{const arr=JSON.parse(localStorage.getItem('test-calls')||'[]');arr.push(x);localStorage.setItem('test-calls',JSON.stringify(arr))};
    window.fetch=async(url,opts={})=>{url=String(url);
-    if(url.includes('bot-servers.json')){if(localStorage.getItem('test-offline')==='yes')throw Error('offline');return new Response(JSON.stringify({servers:[{id:a,name:'الأول',origin:'https://first.trycloudflare.com',expiresAt:new Date(Date.now()+600000).toISOString()},{id:b,name:'الثاني',origin:'https://second.trycloudflare.com',expiresAt:new Date(Date.now()+600000).toISOString()}]}),{status:200})}
+    if(url.includes('bot-servers.json')){if(localStorage.getItem('test-offline')==='yes')throw Error('offline');return new Response(JSON.stringify({servers:[{id:a,name:localStorage.getItem('test-published-a')||'الأول',origin:'https://first.trycloudflare.com',expiresAt:new Date(Date.now()+600000).toISOString()},{id:b,name:'الثاني',origin:'https://second.trycloudflare.com',expiresAt:new Date(Date.now()+600000).toISOString()}]}),{status:200})}
     if(url.includes('bot-address.json'))return new Response(JSON.stringify({origin:'https://first.trycloudflare.com',expiresAt:new Date(Date.now()+600000).toISOString()}),{status:200});
     if(url.endsWith('/healthz'))return new Response(JSON.stringify({ok:true}),{status:200});
     if(url.endsWith('/api/webapp/whoami')&&opts.headers?.['x-webapp-token']==='f'.repeat(64))record({legacyTokenLeak:true});
@@ -24,6 +24,12 @@ const root=path.join(__dirname,'..'),a='a'.repeat(32),b='b'.repeat(32),tokenA='a
   await page.locator('#multi-server-dialog').waitFor();await page.getByRole('button',{name:'الأول',exact:true}).click();await page.locator('[data-password]').fill('password-a');await page.locator('[data-submit]').click();
   await page.waitForFunction(id=>localStorage.getItem('bot_server_selected_v2')===id,a);await page.waitForLoadState('domcontentloaded');
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('fw_token')),tokenA);
+  await page.evaluate(id=>window.MultiServers.noteSavedName(id,'اسم محفوظ جديد'),a);
+  let row=await page.evaluate(async id=>(await window.MultiServers.list()).find(r=>r.id===id),a);assert.equal(row.name,'اسم محفوظ جديد');assert.equal(row.namePending,true);
+  assert.equal((await page.evaluate(async id=>(await window.MultiServers.listPublished()).find(r=>r.id===id),a)).name,'الأول');
+  await page.evaluate(()=>localStorage.setItem('test-published-a','اسم محفوظ جديد'));
+  row=await page.evaluate(async id=>(await window.MultiServers.list()).find(r=>r.id===id),a);assert.equal(row.name,'اسم محفوظ جديد');assert.equal(row.namePending,undefined);
+  assert.equal(await page.evaluate(id=>sessionStorage.getItem('bot_server_pending_name_v1:'+id),a),null);
   let calls=await page.evaluate(()=>JSON.parse(localStorage.getItem('test-calls')));assert.equal(calls.some(x=>x.legacyTokenLeak),false);assert.equal(calls.length,1);assert.ok(calls[0].url.startsWith('https://first.'));assert.equal(calls[0].redirect,'error');
   await page.evaluate(()=>window.MultiServers.open());await page.getByRole('button',{name:'الثاني',exact:true}).click();await page.locator('[data-password]').fill('wrong-password');await page.locator('[data-submit]').click();
   await page.getByText('wrong',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>localStorage.getItem('bot_server_selected_v2')),a);assert.equal(await page.evaluate(()=>sessionStorage.getItem('fw_token')),tokenA);

@@ -6,11 +6,28 @@
  const directoryUrl='https://raw.githubusercontent.com/alsmanu1234567-sudo/alsmanu-groups-web/main/bot-servers.json';
  const rawFetch=window.fetch.bind(window), NativeEventSource=window.EventSource;
  let pending=null, panel=null, activeOrigin='', checking=false, failures=0, retryTimer=null, checkingPaused=false;
- async function list(){
+ const pendingNamePrefix='bot_server_pending_name_v1:';
+ async function listPublished(){
   const response=await rawFetch(directoryUrl+'?v='+Date.now(),{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
   if(response.status===404)return [];
   if(!response.ok)throw Error('تعذّر تحميل قائمة السيرفرات');
   return lib.parse(await response.json());
+ }
+ function noteSavedName(id,name){
+  if(!/^[a-f0-9]{32}$/.test(String(id))||typeof name!=='string'||!name.trim()||name.length>80)return;
+  try{sessionStorage.setItem(pendingNamePrefix+id,JSON.stringify({name:name.trim(),at:Date.now()}))}catch{}
+ }
+ async function list(){
+  const rows=await listPublished();
+  return rows.map(row=>{
+   try{
+    const key=pendingNamePrefix+row.id, raw=sessionStorage.getItem(key);if(!raw)return row;
+    const pending=JSON.parse(raw);
+    if(!pending||typeof pending.name!=='string'||!Number.isFinite(pending.at)||Date.now()-pending.at>120000||Date.now()<pending.at){sessionStorage.removeItem(key);return row;}
+    if(pending.name===row.name){sessionStorage.removeItem(key);return row;}
+    return {...row,name:pending.name,namePending:true};
+   }catch{return row;}
+  });
  }
  const currentToken=()=>selected?store.token(selected):'';
  function display(message){const el=panel?.querySelector('[data-message]');if(el)el.textContent=message;}
@@ -50,7 +67,7 @@
    pass.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();submit.click()}};
   }
   for(const row of choices){
-   const btn=document.createElement('button');btn.type='button';btn.className='multi-option';btn.textContent=row.name+(row.id===selected?' — الحالي':'')+(row.available?'':' — غير متاح');btn.disabled=!row.available;btn.addEventListener('click',()=>choose(row));holder.appendChild(btn);
+   const btn=document.createElement('button');btn.type='button';btn.className='multi-option';btn.textContent=row.name+(row.id===selected?' — الحالي':'')+(row.namePending?' — الاسم ينتظر النشر':'')+(row.available?'':' — غير متاح');btn.disabled=!row.available;btn.addEventListener('click',()=>choose(row));holder.appendChild(btn);
   }
   if(target){const row=choices.find(x=>x.id===target);if(row?.available)choose(row);else display('السيرفر المحفوظ غير متاح. اختر آخر أو انتظر.');}
  }
@@ -81,7 +98,7 @@
   }finally{checking=false;}
  }
  const style=document.createElement('style');style.textContent=`#multi-server-dialog{position:fixed;inset:0;z-index:1000001;display:grid;place-items:center;background:#050a13ef;padding:18px;color:#edf3ff;direction:rtl;font:14px/1.7 system-ui}#multi-server-dialog>div{width:min(480px,100%);max-height:90vh;overflow:auto;box-sizing:border-box;background:#141d30;border:1px solid #344865;border-radius:20px;padding:24px}#multi-server-dialog button{border:0;border-radius:9px;padding:10px 14px;margin:5px;background:#34d399;color:#052719;font:700 14px system-ui;cursor:pointer}#multi-server-dialog button:disabled{opacity:.45;cursor:not-allowed}#multi-server-dialog .multi-option{display:block;width:100%;text-align:right;margin:7px 0}#multi-server-dialog input{display:block;width:100%;box-sizing:border-box;padding:12px;margin-top:6px;border:1px solid #526986;border-radius:10px;background:#0b1220;color:#fff}#multi-retry-notice{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:1000000;background:#141d30;color:white;padding:10px 15px;border-radius:10px;font:14px system-ui}`;document.head.appendChild(style);
- window.MultiServers={selected,open:chooser,list,forgetCurrentToken(){if(selected)store.removeToken(selected);else localStorage.removeItem('bot_device_token_v1');sessionStorage.removeItem(tokenKey);},active:!!selected};
+ window.MultiServers={selected,open:chooser,list,listPublished,noteSavedName,forgetCurrentToken(){if(selected)store.removeToken(selected);else localStorage.removeItem('bot_device_token_v1');sessionStorage.removeItem(tokenKey);},active:!!selected};
  if(selected){
   window.MULTI_SERVER_ACTIVE=true;
   // Never let an old token in the URL override the selected server's token.
