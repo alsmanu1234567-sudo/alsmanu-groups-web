@@ -1,6 +1,7 @@
 // Discover only an address; credentials never appear in the public repository.
 (() => {
   'use strict';
+  if (window.MULTI_SERVER_ACTIVE) return;
   const rawFetch=window.fetch.bind(window), NativeEventSource=window.EventSource;
   const address='https://raw.githubusercontent.com/alsmanu1234567-sudo/alsmanu-groups-web/main/bot-address.json';
   const baseKey='bot_web_api_origin', tokenKey='fw_token', savedKey='bot_device_token_v1';
@@ -14,6 +15,11 @@
   function origin(){return valid(sessionStorage.getItem(baseKey)||'');}
   async function discover() {
     try {
+      // Once multi-server discovery exists, a legacy bearer must not be sent to
+      // whichever server most recently overwrote the old single-origin file.
+      if(window.MultiServers && (await window.MultiServers.list()).length) {
+        sessionStorage.removeItem(baseKey); return '';
+      }
       const r=await rawFetch(address+'?v='+Date.now(),{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
       if(!r.ok) throw Error('no address');
       const d=await r.json(), base=valid(d.origin), expiry=Date.parse(d.expiresAt);

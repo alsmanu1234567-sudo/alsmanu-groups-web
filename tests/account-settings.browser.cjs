@@ -1,0 +1,17 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'/opt/playwright/node_modules/playwright');
+const fs=require('fs'),http=require('http'),path=require('path'),assert=require('assert/strict');
+(async()=>{const server=http.createServer((req,res)=>{res.setHeader('content-type','text/html; charset=utf-8');res.end('<!doctype html><meta charset="utf-8"><main id="root"></main>')});await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'/opt/playwright/browsers/chromium-1247/chrome-linux64/chrome',args:['--no-sandbox']});
+try{const page=await browser.newPage();await page.goto('http://127.0.0.1:'+server.address().port);await page.evaluate(()=>{
+ window.__requests=[];window.__forgot=false;window.__opened=false;sessionStorage.setItem('fw_token','owner-test-token');
+ window.MultiServers={selected:'a'.repeat(32),open:()=>{window.__opened=true},forgetCurrentToken:()=>{window.__forgot=true},list:async()=>[{id:'a'.repeat(32),name:'الأول',available:true},{id:'b'.repeat(32),name:'الثاني',available:false}]};
+ const timer=window.setTimeout;window.setTimeout=(fn,ms,...args)=>ms===1200?1:timer(fn,ms,...args);
+ window.fetch=async(url,opts={})=>{url=String(url);let body=opts.body?JSON.parse(opts.body):null;window.__requests.push({url,body,token:opts.headers?.['x-webapp-token']});let result={ok:true};if(url==='/api/webapp/account')result={ok:true,name:'الأول'};if(url.endsWith('/name'))result={ok:true,name:body.name};return new Response(JSON.stringify(result),{status:200,headers:{'content-type':'application/json'}})};
+ });await page.addScriptTag({content:fs.readFileSync(path.join(__dirname,'../settings-web.js'),'utf8')});await page.evaluate(()=>window.SettingsUI.render(document.getElementById('root')));
+ await page.locator('#settings-open-account').click();await page.locator('#account-name').waitFor();await page.waitForFunction(()=>document.querySelector('#account-name')?.value==='الأول');
+ assert.match(await page.locator('#account-servers').innerText(),/الحساب الحالي/);await page.locator('#account-switch').click();assert.equal(await page.evaluate(()=>window.__opened),true);
+ await page.locator('#account-name').fill('اسمي الجديد');await page.locator('#account-name-form button').click();await page.getByText(/تم حفظ اسم المستخدم/).waitFor();
+ await page.locator('#account-current').fill('old-password-123');await page.locator('#account-new').fill('new-password-456');await page.locator('#account-confirm').fill('different-password');await page.locator('#account-password-form button').click();assert.match(await page.locator('#account-status').innerText(),/غير مطابق/);
+ await page.locator('#account-confirm').fill('new-password-456');await page.locator('#account-password-form button').click();await page.getByText(/تغيرت كلمة المرور/).waitFor();assert.equal(await page.evaluate(()=>window.__forgot),true);
+ const requests=await page.evaluate(()=>window.__requests);assert.ok(requests.every(r=>r.token==='owner-test-token'));assert.equal(requests.filter(r=>r.url.endsWith('/password')).length,1);assert.equal(requests.find(r=>r.url.endsWith('/name')).body.name,'اسمي الجديد');
+ console.log('PASS account settings name, password, mismatch and switch');await page.close();
+}finally{await browser.close();server.closeAllConnections?.();await new Promise(r=>server.close(r))}})().catch(e=>{console.error(e);process.exitCode=1});
