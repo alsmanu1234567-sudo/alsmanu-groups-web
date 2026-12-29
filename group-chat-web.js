@@ -3212,8 +3212,22 @@
 
   window.addEventListener('chat-design-change',()=>{if(el('hck-bg'))render(state.messages,true)});
 
+  // Keep only an in-memory descriptor and unsent text during a network outage.
+  // Content stays hidden until the exact same account is verified again.
+  function captureForReconnect(){
+    if(!state.jid || !state.localScope || !el('hck-bg'))return null;
+    const {serverId,phone,sourceNumberId}=state.localScope;
+    return {serverId,phone,sourceNumberId,jid:state.jid,name:state.name,draft:el('hck-in')?.value||''};
+  }
+  function restoreAfterReconnect(saved,account){
+    if(!saved||!account||state.jid||saved.serverId!==account.serverId||saved.phone!==account.phone||saved.sourceNumberId!==account.sourceNumberId)return false;
+    open({jid:saved.jid,name:saved.name,sourceNumberId:saved.sourceNumberId});
+    const input=el('hck-in');if(state.jid!==saved.jid||!input)return false;
+    input.value=saved.draft;syncComposer();return true;
+  }
+
   window.ChatUI = {
-    open, close, load, openMemberSheet, openGroupProfile, openChatOptions, getActive:()=>state.jid?{jid:state.jid,sourceNumberId:state.sourceNumberId}:null,
+    open, close, load, openMemberSheet, openGroupProfile, openChatOptions, captureForReconnect, restoreAfterReconnect, getActive:()=>state.jid?{jid:state.jid,sourceNumberId:state.sourceNumberId}:null,
     react: (message, emoji) => (emoji ? sendReaction(message, emoji) : openReactionSheet(message)),
     setFilter: (value) => { state.filter = String(value || '').toLowerCase(); render(state.messages, true); },
   };

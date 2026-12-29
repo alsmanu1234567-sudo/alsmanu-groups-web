@@ -4,7 +4,7 @@ const root=path.join(__dirname,'..'),id='a'.repeat(32),token='b'.repeat(64);
 (async()=>{
  const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http://x').pathname;let file=path.join(root,pathname==='/'?'index.html':pathname.slice(1));if(!file.startsWith(root))return res.writeHead(403).end();fs.readFile(file,(err,data)=>{if(err)return res.writeHead(404).end();res.setHeader('Content-Type',file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'application/octet-stream');res.end(data)})});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'/opt/playwright/browsers/chromium-1247/chrome-linux64/chrome',args:['--no-sandbox']});
- let current='old',offline=false,hasEvent=false,denied=false,waits=[],streams=[],newMessages=0;const pending=[];
+ let current='old',offline=false,hasEvent=false,denied=false,numberId='numA',phone='+249123456789',waits=[],streams=[],newMessages=0;const pending=[];
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(({id,token})=>{localStorage.setItem('bot_server_selected_v2',id);localStorage.setItem('bot_server_token_v2:'+id,token);window.__loads=(window.__loads||0)+1;window.__reconnects=[];window.addEventListener('bot-server-reconnected',e=>window.__reconnects.push(e.detail));},{id,token});
@@ -17,7 +17,7 @@ const root=path.join(__dirname,'..'),id='a'.repeat(32),token='b'.repeat(64);
    else if(p==='/api/webapp/whoami'){if(denied)return r.fulfill({status:401,contentType:'application/json',body:'{}'});data={tokenValid:true}}
    else if(p==='/api/fw/overview')data={numbers:['249123456789'],groups:[],channels:[],rules:[],waConnected:true};
    else if(p==='/api/webapp/account')data={ok:true,id,name:'سيرفر'};
-   else if(p==='/api/wa/chat/numbers')data={autoSelectionSafe:true,singleAccountVerified:true,numbers:[{id:'numA',number:'+249123456789',connected:true}]};
+   else if(p==='/api/wa/chat/numbers')data={autoSelectionSafe:true,singleAccountVerified:true,numbers:[{id:numberId,number:phone,connected:true}]};
    else if(p==='/api/wa/chat/groups-list')data={ok:true,sourceNumberId:'numA',groups:[{jid:'120363000001@g.us',name:'مجموعة اختبار',preview:'رسالة',lastTs:Date.now(),observed:[]}]};
    else if(p==='/api/wa/chats')data={ok:true,chats:[]};
    else if(p==='/api/wa/chat/local-sync')data={ok:true,sourceNumberId:'numA',batches:[],nextOffset:null};
@@ -45,6 +45,23 @@ const root=path.join(__dirname,'..'),id='a'.repeat(32),token='b'.repeat(64);
   assert.equal(await page.evaluate(id=>localStorage.getItem('bot_server_token_v2:'+id),id),token);
   assert.ok((await page.evaluate(()=>window.__reconnects)).some(e=>e.changed));
   assert.equal(streams.length,0);assert.deepEqual(errors,[]);
+  // A longer outage fails identity closed and hides the chat; the same verified
+  // server and phone restore the conversation and text draft without reload.
+  await page.locator('#hck-in').fill('مسودة لم ترسل');offline=true;
+  await page.evaluate(()=>SingleAccountContext.refresh().catch(()=>{}));
+  await page.locator('#hck-bg').waitFor({state:'detached',timeout:5000});
+  current='third';offline=false;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await page.locator('#hck-bg').waitFor({state:'visible',timeout:15000});
+  assert.equal(await page.locator('#hck-in').inputValue(),'مسودة لم ترسل');
+  assert.equal(await page.evaluate(()=>ChatUI.getActive()?.jid),'120363000001@g.us');
+  assert.equal(await page.evaluate(()=>window.__loads),1);
+  // A different verified number must not restore the previous account's chat.
+  offline=true;await page.evaluate(()=>SingleAccountContext.refresh().catch(()=>{}));
+  await page.locator('#hck-bg').waitFor({state:'detached',timeout:5000});
+  numberId='numB';phone='+249100000000';offline=false;
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await page.waitForFunction(()=>SingleAccountContext.snapshot()?.sourceNumberId==='numB',null,{timeout:10000});
+  await page.waitForTimeout(250);assert.equal(await page.locator('#hck-bg').count(),0);
   // A 401 is not allowed to erase an existing saved session.
   denied=true;await page.evaluate(()=>window.dispatchEvent(new Event('online')));await page.locator('#multi-server-dialog [data-password]').waitFor({state:'visible',timeout:10000});
   assert.equal(await page.evaluate(id=>localStorage.getItem('bot_server_token_v2:'+id),id),token);

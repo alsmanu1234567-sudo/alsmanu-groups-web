@@ -42,7 +42,21 @@
       const cached=await window.LocalFileCache.resolve(ctx,'profile',jid,url);if(seq!==generation||!cached)return;const img=document.createElement('img');img.alt='';img.src=cached;img.onerror=()=>{if(seq===generation&&avatar.contains(img))cleanAvatar()};avatar.replaceChildren(img);
     }catch{if(seq===generation&&accountName.textContent==='جارٍ تحميل الاسم…')accountName.textContent='الاسم غير متاح'}
   }
-  window.addEventListener('single-account-context',e=>{const d=e.detail||{};if(d.status==='blocked'||(d.status==='ready'&&d.changed)){generation++;selected='';numbers=[];cleanAvatar();accountName.textContent=d.status==='blocked'?'تعذّر عرض حساب واتساب':'جارٍ التحقق من الرقم…';accountPhone.textContent=d.message||'';if(document.getElementById('hck-bg'))window.ChatUI?.close?.();}});
+  let reconnectChat=null;
+  window.addEventListener('single-account-context',e=>{
+    const d=e.detail||{};
+    if(d.status==='blocked'){
+      generation++;selected='';numbers=[];cleanAvatar();accountName.textContent='تعذّر عرض حساب واتساب';accountPhone.textContent=d.message||'';
+      if(d.code==='NETWORK_UNAVAILABLE'){
+        if(document.getElementById('hck-bg'))reconnectChat=window.ChatUI?.captureForReconnect?.()||null;
+      }else reconnectChat=null;
+      if(document.getElementById('hck-bg'))window.ChatUI?.close?.();
+      return;
+    }
+    if(d.status!=='ready')return;
+    if(reconnectChat){const saved=reconnectChat;reconnectChat=null;window.ChatUI?.restoreAfterReconnect?.(saved,d.account);return;}
+    if(d.changed){generation++;selected='';numbers=[];cleanAvatar();accountName.textContent='جارٍ التحقق من الرقم…';accountPhone.textContent='';if(document.getElementById('hck-bg'))window.ChatUI?.close?.();}
+  });
   window.SingleAccountContext?.start?.();
   let gesture=null;document.addEventListener('touchstart',e=>{if(e.touches.length!==1||document.getElementById('hck-bg')||document.body.classList.contains('bot-drawer-open')||e.target.closest?.('.tabs,.sheet.open,input,textarea,select'))return;const t=e.touches[0];if(t.clientX>=innerWidth-24)gesture={x:t.clientX,y:t.clientY};},{passive:true});
   document.addEventListener('touchend',e=>{if(!gesture)return;const t=e.changedTouches[0],dx=t.clientX-gesture.x,dy=t.clientY-gesture.y;gesture=null;if(dx < -75 && Math.abs(dx)>Math.abs(dy)*1.5)open()},{passive:true});

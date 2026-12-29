@@ -10,8 +10,11 @@
  function snapshot(){return current?{...current}:null;}
  async function api(path){
   const credential=token();if(!credential)throw Error('سجّل الدخول للسيرفر أولاً');
-  const response=await root.fetch(path,{headers:{'x-webapp-token':credential},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
-  if(!response.ok)throw Error('تعذّر التحقق من حساب السيرفر');return response.json();
+  let response;
+  try{response=await root.fetch(path,{headers:{'x-webapp-token':credential},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});}
+  catch{const error=Error('انقطع الاتصال بالسيرفر؛ جارٍ انتظار عودته');error.code='NETWORK_UNAVAILABLE';throw error;}
+  if(!response.ok){const error=Error('تعذّر التحقق من حساب السيرفر');if(response.status>=500)error.code='NETWORK_UNAVAILABLE';throw error;}
+  return response.json();
  }
  async function refresh(){
   if(pending)return pending;
