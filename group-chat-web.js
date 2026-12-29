@@ -16,13 +16,14 @@
   const nowTime = () => { try { return new Date().toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
 
   const withScope = (path,source=state.sourceNumberId) => path+(path.includes('?')?'&':'?')+'sourceNumberId='+encodeURIComponent(source || '');
-  async function api(path, body) {
+  async function api(path, body, signal) {
     const scoped=(path.startsWith('/api/wa/chat/') && !path.startsWith('/api/wa/chat/numbers') && !path.startsWith('/api/wa/chat/languages')) || path.startsWith('/api/wa/chats/');
     const epoch=state.scopeEpoch,sourceNumberId=state.sourceNumberId;
     if(scoped && !sourceNumberId)throw Error('اختر رقم الإرسال أولاً');
     if(scoped) { if(body)body={...body,sourceNumberId}; else path=withScope(path,sourceNumberId); }
     const headers={ 'x-webapp-token': tokenOf() };
     const init=body?{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify(body)}:{headers};
+    if(signal)init.signal=signal;
     const checkScope=()=>{if(scoped && (epoch!==state.scopeEpoch || sourceNumberId!==state.sourceNumberId)) {const e=Error('تغيّر الرقم أو المحادثة');e.code='CHAT_SCOPE_CHANGED';throw e;}};
     try {
       const response=await fetch(path,init),json=await response.json().catch(()=>({}));
@@ -44,7 +45,7 @@
     jid: '', name: '', phoneNumber: '', sourceNumberId: '', scopeEpoch: 0, kind: 'group', messages: [], receipts: {}, filter: '', reply: null,
     archiveHasMore: false, archiveLoadingOlder: false, searchContext:false, presence:null, presenceTimer:null, lastPresenceSubscribe:0,
     sending: false, loading: false, es: null, streamTimer: null, streamGeneration: 0,
-    reconnectDelay: 1200, cursor: 0, lastEventAt: 0, lpBusy: false, watchdog: null,
+    reconnectDelay: 1200, cursor: 0, lastEventAt: 0, lpBusy: false, lpAbort: null, watchdog: null,
     lastCatch: 0, memberRequest: 0, pending: new Map(), rec: null,
     // [CHAT-INTERACT v8.59.0] تفاعلات + بروفايل المجموعة + الصور
     reactionTarget: null, quickNode: null, groupProfile: null, avatarKey: '', seen: new Set(),
@@ -1852,6 +1853,10 @@
 
   function closeStream(clearTimer) {
     state.streamGeneration += 1;
+    // An old long-poll may still be in flight; its generation can no longer
+    // deliver events and must not prevent a replacement loop from starting.
+    state.lpBusy = false;
+    if (state.lpAbort) { state.lpAbort.abort(); state.lpAbort = null; }
     if (state.es) { try { state.es.close(); } catch { } state.es = null; }
     if (clearTimer !== false && state.streamTimer) { clearTimeout(state.streamTimer); state.streamTimer = null; }
   }
@@ -1895,8 +1900,18 @@
         if (state.phoneNumber) query.set('phoneNumber', state.phoneNumber);
         if (tokenOf()) query.set('token', tokenOf());
         let out = null;
-        try { out = await api('/api/wa/chat/wait?' + query.toString()); }
-        catch { await new Promise((r) => setTimeout(r, 1500)); continue; }
+        const controller = new AbortController();
+        state.lpAbort = controller;
+        const timeout = setTimeout(() => { controller.abort(); window.dispatchEvent(new Event('bot-network-stalled')); }, 30000);
+        try { out = await api('/api/wa/chat/wait?' + query.toString(), undefined, controller.signal); }
+        catch {
+          if (generation !== state.streamGeneration) break;
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        } finally {
+          clearTimeout(timeout);
+          if (state.lpAbort === controller) state.lpAbort = null;
+        }
         if (generation !== state.streamGeneration) break;
         const events = out.events || [];
         for (const item of events) {
@@ -1941,6 +1956,12 @@
     if (!state.jid) return;
     closeStream(false);
     const generation = state.streamGeneration;
+    // Cloudflare Quick Tunnels do not support SSE. Use the existing HTTP
+    // long-poll endpoint directly instead of repeatedly opening a dead stream.
+    try {
+      const resolved=window.BOT_API_URL?.('/api/wa/chat/stream') || '';
+      if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\//i.test(resolved)) { startLongPoll(); return; }
+    } catch { }
     const query = new URLSearchParams({ jid: state.jid, sourceNumberId: state.sourceNumberId, retry: '600', singleAccount:'1' });
     if (state.cursor) query.set('since', String(state.cursor));
     if (state.phoneNumber) query.set('phoneNumber', state.phoneNumber);
@@ -1979,6 +2000,17 @@
       scheduleReconnect(generation);
     };
   }
+
+  // One listener for the lifetime of the page, even when chats are reopened.
+  window.addEventListener('bot-server-reconnected', (event) => {
+    if (!state.jid) return;
+    closeStream(true);
+    if (event.detail?.changed) state.cursor = 0; // a restarted server may have a new sequence
+    state.reconnectDelay = 1200;
+    connectStream();
+    void catchUp();
+    void subscribePresence();
+  });
 
   function mergeLists(current, incoming) {
     const map = new Map();

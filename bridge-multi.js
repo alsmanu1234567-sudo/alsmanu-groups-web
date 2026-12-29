@@ -6,6 +6,7 @@
  const directoryUrl='https://raw.githubusercontent.com/alsmanu1234567-sudo/alsmanu-groups-web/main/bot-servers.json';
  const rawFetch=window.fetch.bind(window), NativeEventSource=window.EventSource;
  let pending=null, panel=null, activeOrigin='', checking=false, failures=0, retryTimer=null, checkingPaused=false;
+ let verifiedOrigin='', connectionWasLost=false, wakePending=false;
  const pendingNamePrefix='bot_server_pending_name_v1:';
  async function listPublished(){
   const response=await rawFetch(directoryUrl+'?v='+Date.now(),{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
@@ -86,17 +87,31 @@
    const token=currentToken();
    if(!token){checkingPaused=true;await chooser({message:'أدخل كلمة مرور السيرفر المحفوظ.',target:selected});return;}
    const r=await rawFetch(base+'/api/webapp/whoami',{headers:{'x-webapp-token':token},redirect:'error',signal:AbortSignal.timeout(10000)});
-   if(r.status===401||r.status===403){store.removeToken(selected);sessionStorage.removeItem(tokenKey);checkingPaused=true;await chooser({message:'انتهى تسجيل الدخول. أدخل كلمة المرور مجدداً.',target:selected});return;}
+   // A 401 can also come from a misdirected/stale endpoint. Never delete a
+   // saved session automatically; replace it only after a successful login.
+   if(r.status===401||r.status===403){checkingPaused=true;await chooser({message:'تعذّر تأكيد الجلسة. لم نحذفها؛ يمكنك تسجيل الدخول مجدداً.',target:selected});return;}
    if(!r.ok)throw Error('offline');const d=await r.json();
-   if(d.tokenValid===false){store.removeToken(selected);sessionStorage.removeItem(tokenKey);checkingPaused=true;await chooser({message:'انتهى تسجيل الدخول. أدخل كلمة المرور مجدداً.',target:selected});return;}
+   if(d.tokenValid===false){checkingPaused=true;await chooser({message:'تعذّر تأكيد الجلسة. لم نحذفها؛ يمكنك تسجيل الدخول مجدداً.',target:selected});return;}
    if(d.tokenValid!==true)throw Error('offline');
+   const changed=!!verifiedOrigin && verifiedOrigin!==base;
+   const restored=connectionWasLost;
+   verifiedOrigin=base;connectionWasLost=false;
+   if(changed||restored)window.dispatchEvent(new CustomEvent('bot-server-reconnected',{detail:{changed}}));
    failures=0;const notice=document.getElementById('multi-retry-notice');if(notice)notice.hidden=true;if(panel?.dataset.autoReconnect==='1')removePanel();schedule(60000);
   }catch{
-   activeOrigin='';sessionStorage.removeItem(baseKey);failures++;
+   connectionWasLost=true;activeOrigin='';sessionStorage.removeItem(baseKey);failures++;
    if(failures>=5){const notice=document.getElementById('multi-retry-notice');if(notice)notice.hidden=true;if(!panel)await chooser({message:'السيرفر المحفوظ غير متاح بعد خمس محاولات. تستمر المحاولة تلقائياً، أو اختر سيرفراً آخر.',recovery:true});schedule(15000);}
    else {const notice=document.getElementById('multi-retry-notice');if(notice){notice.hidden=false;notice.textContent='السيرفر غير متاح؛ محاولة '+failures+' من 5…';}schedule(5000);}
-  }finally{checking=false;}
+  }finally{checking=false;if(wakePending&&!checkingPaused){wakePending=false;schedule(0);}}
  }
+ function wakeConnection(){
+  if(!selected||checkingPaused)return;
+  if(checking){wakePending=true;return;}
+  schedule(0);
+ }
+ window.addEventListener('online',wakeConnection);
+ window.addEventListener('bot-network-stalled',wakeConnection);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeConnection()});
  const style=document.createElement('style');style.textContent=`#multi-server-dialog{position:fixed;inset:0;z-index:1000001;display:grid;place-items:center;background:#050a13ef;padding:18px;color:#edf3ff;direction:rtl;font:14px/1.7 system-ui}#multi-server-dialog>div{width:min(480px,100%);max-height:90vh;overflow:auto;box-sizing:border-box;background:#141d30;border:1px solid #344865;border-radius:20px;padding:24px}#multi-server-dialog button{border:0;border-radius:9px;padding:10px 14px;margin:5px;background:#34d399;color:#052719;font:700 14px system-ui;cursor:pointer}#multi-server-dialog button:disabled{opacity:.45;cursor:not-allowed}#multi-server-dialog .multi-option{display:block;width:100%;text-align:right;margin:7px 0}#multi-server-dialog input{display:block;width:100%;box-sizing:border-box;padding:12px;margin-top:6px;border:1px solid #526986;border-radius:10px;background:#0b1220;color:#fff}#multi-retry-notice{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:1000000;background:#141d30;color:white;padding:10px 15px;border-radius:10px;font:14px system-ui}`;document.head.appendChild(style);
  window.MultiServers={selected,open:chooser,list,listPublished,noteSavedName,forgetCurrentToken(){if(selected)store.removeToken(selected);else localStorage.removeItem('bot_device_token_v1');sessionStorage.removeItem(tokenKey);},active:!!selected};
  if(selected){
@@ -111,7 +126,7 @@
    if(typeof input!=='string'||!input.startsWith('/api/'))return rawFetch(input,init);
    const base=activeOrigin||await resolve();if(!base){if(!checkingPaused&&!checking)schedule(0);throw Error('السيرفر المحفوظ غير متاح')}
    try{return await rawFetch(base+input,{...init,redirect:'error'})}
-   catch(error){if(activeOrigin===base){activeOrigin='';sessionStorage.removeItem(baseKey)}if(!checkingPaused&&!checking)schedule(0);throw error}
+   catch(error){if(init?.signal?.aborted)throw error;connectionWasLost=true;if(activeOrigin===base){activeOrigin='';sessionStorage.removeItem(baseKey)}if(!checkingPaused&&!checking)schedule(0);throw error}
   };
   if(NativeEventSource)window.EventSource=class extends NativeEventSource{constructor(url,opts){super(window.BOT_API_URL(url),opts)}};
  }
