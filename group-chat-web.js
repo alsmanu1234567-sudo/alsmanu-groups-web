@@ -214,6 +214,10 @@
   .hck-note{margin-top:7px;text-align:center;font-family:ui-monospace,monospace;font-size:10px;color:#8b7077;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hck-note.ok{color:#a9ff7a}.hck-note.err{color:#ff9aa6}.hck-note.warn{color:#ffd166}
+  .hck-upload{margin:0 0 9px;padding:10px 12px;border:1px solid var(--line,#415d50);border-radius:14px;background:var(--card2,#16251f);color:var(--txt,#eef8f1);font:12px/1.5 system-ui,sans-serif;box-shadow:0 8px 22px #0002}
+  .hck-upload[hidden]{display:none!important}.hck-upload-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.hck-upload-head b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hck-upload-pct{direction:ltr;font-weight:800;color:var(--acc,#8bffb5)}
+  .hck-upload progress{display:block;width:100%;height:7px;margin:7px 0;border:0;border-radius:12px;overflow:hidden;accent-color:var(--acc,#65dca2)}.hck-upload progress::-webkit-progress-bar{background:#ffffff20;border-radius:12px}.hck-upload progress::-webkit-progress-value{background:var(--acc,#65dca2);border-radius:12px}.hck-upload-status{color:var(--mut,#a6bab0);font-size:11px;line-height:1.5}
+
 
   .hck-vdraft{margin:0 0 10px;padding:14px;border:1px solid var(--line,#744);border-radius:20px;background:var(--card,#1a1018);color:var(--txt,#fff);box-shadow:0 16px 44px #0004;animation:voiceStudioIn .38s cubic-bezier(.2,.8,.2,1) both;max-height:min(60vh,480px);overflow:auto;overscroll-behavior:contain}
   @keyframes voiceStudioIn{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
@@ -2559,37 +2563,56 @@
     } catch (error) { button.textContent = '❌'; toast(error.message); button.disabled = false; }
   }
 
+  let mediaUpload=null;
+  function stopMediaUpload(){if(!mediaUpload)return;const active=mediaUpload;mediaUpload=null;active.cancelled=true;try{active.xhr?.abort()}catch{}if(active.waitingServer)toast('أُغلق الرفع؛ قد تكون الرسالة وصلت، راجع المحادثة قبل إعادة المحاولة.');}
+  function videoMime(file){
+    const type=String(file?.type||'').toLowerCase();if(type.startsWith('video/'))return type;
+    const ext=String(file?.name||'').split('.').pop().toLowerCase();return ({mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',webm:'video/webm',avi:'video/x-msvideo',mkv:'video/x-matroska','3gp':'video/3gpp'})[ext]||'application/octet-stream';
+  }
   function kindOfFile(file) {
     const mime = String(file.type || '').toLowerCase();
     if (mime.startsWith('image/')) return 'image';
-    if (mime.startsWith('video/')) return 'video';
+    if (mime.startsWith('video/') || (/^(?:|application\/octet-stream)$/.test(mime)&&videoMime(file)!=='application/octet-stream')) return 'video';
     if (mime.startsWith('audio/')) return 'audio';
     return 'document';
   }
   async function uploadBlob(blob, kind, name) {
-    const epoch=state.scopeEpoch,source=state.sourceNumberId,replyId=state.reply?.id || '';
-    if(!source || !state.jid)throw Error('اختر رقم المحادثة أولاً');
+    const epoch=state.scopeEpoch,source=state.sourceNumberId,jid=state.jid,scope=state.localScope,replyId=state.reply?.id || '';
+    if(!source || !jid || !scope)throw Error('اختر رقم المحادثة أولاً');
+    if(mediaUpload){toast('انتظر انتهاء الملف الحالي قبل رفع ملف آخر');return false;}
+    const contextOkay=()=>{const a=window.SingleAccountContext?.snapshot();return epoch===state.scopeEpoch&&source===state.sourceNumberId&&jid===state.jid&&a?.serverId===scope.serverId&&a?.phone===scope.phone&&a?.sourceNumberId===source};
+    const active=mediaUpload={xhr:null,cancelled:false,waitingServer:false},alive=()=>!active.cancelled&&mediaUpload===active&&contextOkay();
+    const panel=el('hck-upload'),bar=el('hck-upload-progress'),label=el('hck-upload-pct'),status=el('hck-upload-status');
+    const paint=(text,pct)=>{if(!alive()||!panel)return;panel.hidden=false;el('hck-upload-name').textContent=name||'ملف';status.textContent=text;if(Number.isFinite(pct)){bar.value=Math.max(0,Math.min(100,pct));label.textContent=Math.round(pct)+'%'}else{bar.removeAttribute('value');label.textContent=''}};
     try {
-      setNote('⏳ جارٍ الإرسال…', 'warn');
-      const query = new URLSearchParams({ jid: state.jid, sourceNumberId: state.sourceNumberId, kind, phoneNumber: state.phoneNumber || '', caption: name || '', replyTo:replyId });
-      if (tokenOf()) query.set('token', tokenOf());
-      const response = await fetch('/api/wa/chat/send-media?' + query.toString(), {
-        method: 'POST',
-        headers: { 'x-webapp-token': tokenOf(), 'content-type': blob.type || 'application/octet-stream', 'x-mime':blob.type || 'application/octet-stream', 'x-file-name':encodeURIComponent(name || '') },
-        body: blob,
+      paint('جارٍ تجهيز الاتصال…',0);setNote('⏳ جارٍ رفع الملف إلى البوت…','warn');
+      const query = new URLSearchParams({jid,sourceNumberId:source,kind,phoneNumber:state.phoneNumber || '',caption:name || '',replyTo:replyId,singleAccount:'1'});
+      const path='/api/wa/chat/send-media?'+query.toString();
+      const url=typeof window.BOT_RESOLVE_API_URL==='function'?await window.BOT_RESOLVE_API_URL(path):(typeof window.BOT_API_URL==='function'?window.BOT_API_URL(path):path);
+      if(!alive())return false;if(!url||url==='#')throw Error('تعذّر الوصول إلى السيرفر');
+      const mime=kind==='video'?videoMime({type:blob.type,name}):String(blob.type||'application/octet-stream');
+      const json=await new Promise((resolve,reject)=>{
+        const xhr=active.xhr=new XMLHttpRequest();xhr.open('POST',url,true);xhr.timeout=300000;
+        xhr.setRequestHeader('x-webapp-token',tokenOf());xhr.setRequestHeader('content-type','application/octet-stream');xhr.setRequestHeader('x-mime',mime);xhr.setRequestHeader('x-file-name',encodeURIComponent(name||''));
+        xhr.upload.onprogress=e=>{if(!alive())return;if(e.lengthComputable&&e.total>0)paint('جارٍ الرفع من جهازك إلى البوت…',Math.min(100,e.loaded/e.total*100));else paint('جارٍ رفع الملف إلى البوت…',null)};
+        xhr.upload.onload=()=>{if(!alive())return;active.waitingServer=true;paint('اكتمل الرفع للبوت · جارٍ الإرسال إلى واتساب وانتظار التأكيد…',100);setNote('⏳ البوت يرسل الملف إلى واتساب…','warn')};
+        xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText)}catch{};if(xhr.status===409)void window.SingleAccountContext?.refresh?.().catch(()=>{});if(xhr.status<200||xhr.status>=300)return reject(Error(data.error||('تعذّر الرفع (HTTP '+xhr.status+')')));if(data.sent!==true||!data.id)return reject(Error('لم يتأكد الإرسال؛ ربما وصل الملف. راجع المحادثة قبل إعادة المحاولة'));resolve(data)};
+        xhr.onerror=()=>{window.dispatchEvent(new Event('bot-network-stalled'));reject(Error('انقطع الاتصال؛ قد يكون الملف وصل. راجع المحادثة قبل إعادة المحاولة'))};
+        xhr.ontimeout=()=>reject(Error('انتهت المهلة؛ قد يكون الملف وصل. راجع المحادثة قبل إعادة المحاولة'));
+        xhr.onabort=()=>reject(Error('أُلغي الرفع؛ إذا اكتمل الرفع فقد يستمر الإرسال، راجع المحادثة'));
+        try{xhr.send(blob)}catch(error){reject(error)}
       });
-      const json = await response.json().catch(() => ({}));
-      if(epoch!==state.scopeEpoch || source!==state.sourceNumberId)return false;
-      if (!response.ok || json.error) throw Error(json.error || 'HTTP ' + response.status);
-      if(replyId && state.reply?.id===replyId)setReply(null);
-      playSendSound();setNote('🟢 أُرسل الوسيط', 'ok');
-      setTimeout(() => catchUp(), 700);
-      return true;
-    } catch (error) { if(epoch===state.scopeEpoch){setNote('❌ ' + error.message, 'err');toast(error.message);} return false; }
+      if(!alive())return false;if(replyId && state.reply?.id===replyId)setReply(null);
+      playSendSound();paint('أكّد البوت الإرسال · تحقق من حالة الرسالة في المحادثة',100);setNote('🟢 أرسل البوت الوسيط · بانتظار حالة التسليم','ok');
+      setTimeout(()=>{if(contextOkay()&&!mediaUpload&&panel)panel.hidden=true},3500);setTimeout(()=>{if(contextOkay())catchUp()},700);return true;
+    } catch(error){if(alive()){paint('تعذّر تأكيد الإرسال: '+error.message,null);setNote('❌ '+error.message,'err');toast(error.message)}return false;}
+    finally{if(mediaUpload===active)mediaUpload=null;}
   }
   async function uploadFile(file,kindOverride='') {
-    if (file.size > 16 * 1024 * 1024) { toast('الحجم أكبر من 16 ميجابايت'); return false; }
-    return uploadBlob(file, kindOverride || kindOfFile(file), file.name || 'ملف');
+    const kind=kindOverride||kindOfFile(file),limit=(kind==='video'?64:16)*1024*1024;
+    if(file.size>limit){const text='الحجم أكبر من '+(limit/1024/1024)+' ميجابايت';setNote('❌ '+text,'err');toast(text);return false;}
+    if(!file.size){toast('الملف فارغ');return false;}
+    return uploadBlob(file,kind,file.name||'ملف');
   }
   // Sticker bytes live in IndexedDB on this browser only. A stable content hash
   // deduplicates repeated messages; a hashed login scopes the local collection.
@@ -3049,6 +3072,7 @@
           </div>
         </div>
         <input type="file" id="hck-file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.zip" style="display:none">
+        <div class="hck-upload" id="hck-upload" hidden role="status" aria-live="polite"><div class="hck-upload-head"><b id="hck-upload-name"></b><span class="hck-upload-pct" id="hck-upload-pct"></span></div><progress id="hck-upload-progress" max="100" value="0" aria-label="تقدم رفع الملف"></progress><div class="hck-upload-status" id="hck-upload-status"></div></div>
         <div class="hck-note" id="hck-note">🟡 جارٍ الاتصال…</div>
       </footer>
     </div>`;
@@ -3102,7 +3126,7 @@
       event.target.value='';
       if(files.length>10){toast('اختر حتى 10 صور في المرة الواحدة');return;}
       const epoch=state.scopeEpoch;
-      for(let i=0;i<files.length;i++){if(epoch!==state.scopeEpoch || !(await uploadFile(files[i],attachmentKind==='document'?'document':'')))break;if(i<files.length-1)await new Promise(resolve=>setTimeout(resolve,800));}
+      for(let i=0;i<files.length;i++){if(epoch!==state.scopeEpoch || !(await uploadFile(files[i],attachmentKind==='document'?'document':attachmentKind==='video'?'video':'')))break;if(i<files.length-1)await new Promise(resolve=>setTimeout(resolve,800));}
     };
     el('hck-mic').onclick = openVoiceDraft;
     el('hck-inline-mic').onclick = openVoiceDraft;
@@ -3193,7 +3217,7 @@
     if(state.jid && (el('hck-in')?.value?.trim() || state.rec || voiceDraft?.raw) && !window.confirm('توجد كتابة أو تسجيل غير مكتمل. هل تريد تغيير المحادثة؟'))return;
     if(!sourceNumberId){void chooseSourceAndOpen(options);return;}
     pickerGeneration+=1;document.getElementById('hck-source-picker')?.remove?.();
-    closeSp();closeChatAi();clearMessageAvatars();el('hck-archive-dialog')?.remove();el('hck-readers')?.remove();closeEditDialog(true);discardVoiceDraft();closeStickerEditor();closeStickerPopup();closeStickerShelf();stopVoice();stopStickerSound();closeStream(true);stopWatchdog();state.scopeEpoch+=1;state.savedReplies=null;state.savedRepliesLoading=false;state.savedRepliesRequest++;state.mentionMembers=null;state.mentionLoading=false;state.mentionSelected=[];state.loading=false;state.sending=false;state.lpBusy=false;
+    stopMediaUpload();closeSp();closeChatAi();clearMessageAvatars();el('hck-archive-dialog')?.remove();el('hck-readers')?.remove();closeEditDialog(true);discardVoiceDraft();closeStickerEditor();closeStickerPopup();closeStickerShelf();stopVoice();stopStickerSound();closeStream(true);stopWatchdog();state.scopeEpoch+=1;state.savedReplies=null;state.savedRepliesLoading=false;state.savedRepliesRequest++;state.mentionMembers=null;state.mentionLoading=false;state.mentionSelected=[];state.loading=false;state.sending=false;state.lpBusy=false;
     ensureStyle();
     build();
     closeMemberSheet();
@@ -3237,7 +3261,7 @@
     if(state.kind==='group'&&state.jid&&state.localScope&&window.SingleAccountContext?.snapshot()?.sourceNumberId===state.sourceNumberId){const scope=state.localScope,jid=state.jid,last=[...state.messages].reverse().find(m=>m?.id&&!m.pending);void window.LocalChatStore?.markGroupRead(scope,jid,last?.id||'').catch(()=>{});}
     pickerGeneration+=1;document.getElementById('hck-source-picker')?.remove?.();
     try { notifyTyping(false); } catch { }
-    closeSp();closeChatAi();clearTimeout(imageCommandTimer);closeImageSearch();closeAdultImageSearch();clearMessageAvatars();closeEditDialog(true);discardVoiceDraft();closeStickerEditor();closeStickerPopup();closeStickerShelf();
+    stopMediaUpload();closeSp();closeChatAi();clearTimeout(imageCommandTimer);closeImageSearch();closeAdultImageSearch();clearMessageAvatars();closeEditDialog(true);discardVoiceDraft();closeStickerEditor();closeStickerPopup();closeStickerShelf();
     stopVoice();stopStickerSound();
     el('hck-bg')?.remove?.();
     closeMemberSheet();
