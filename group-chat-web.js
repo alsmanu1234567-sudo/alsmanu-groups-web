@@ -776,30 +776,28 @@
     return `<div class="hck-reactrow">${chips}</div>`;
   }
 
-  // Profile images are transient, scoped to the open chat, and loaded only when visible.
+  // Show stored sender portraits immediately, then refresh in the background.
   let avatarGeneration=0,avatarCache=new Map(),avatarQueue=[],avatarActive=0,avatarObserver=null;
   function clearMessageAvatars(){
     avatarGeneration++;avatarObserver?.disconnect();avatarObserver=null;avatarQueue=[];
-    for(const row of avatarCache.values())if(row.url)try{URL.revokeObjectURL(row.url)}catch{}
     avatarCache.clear();
   }
   function pumpMessageAvatars(){
     while(avatarActive<4 && avatarQueue.length){
       const task=avatarQueue.shift();if(task.gen!==avatarGeneration)continue;avatarActive++;
-      (async()=>{let url='';try{
-        const response=await fetch(task.path,{headers:{'x-webapp-token':tokenOf()}});if(!response.ok)throw Error('no picture');
-        const blob=await response.blob();if(!blob.size||blob.size>4*1024*1024||!String(blob.type||'').startsWith('image/'))throw Error('invalid picture');
-        if(task.gen!==avatarGeneration)return;url=URL.createObjectURL(blob);task.row.url=url;
-        for(const node of task.row.nodes)if(node.isConnected){node.innerHTML='<img alt="">';node.classList.add('has-avatar');node.firstElementChild.src=url;}
-      }catch{}finally{task.row.nodes.clear();avatarActive--;pumpMessageAvatars()}})();
+      (async()=>{try{
+        const scope=task.scope;
+        const paint=url=>{if(!url||task.gen!==avatarGeneration)return;task.row.url=url;for(const node of task.row.nodes){if(!node.isConnected){task.row.nodes.delete(node);continue}node.innerHTML='<img alt="">';node.classList.add('has-avatar');node.firstElementChild.src=url;}};
+        if(scope)paint(await window.LocalFileCache.resolve(scope,'profile',task.who,task.path,{onUpdate:paint}));
+      }catch{}finally{avatarActive--;pumpMessageAvatars()}})();
     }
   }
   function bindMessageAvatar(node,message){
     if(!node||message.fromMe)return;
     const who=String(state.kind==='group'?(message.participant||message.senderKey||''):state.jid).replace(/:(?:device|\d+)@/,'@');
     if(!/^[0-9]{1,30}@(s\.whatsapp\.net|lid)$/i.test(who))return;
-    let row=avatarCache.get(who);if(row?.url){node.innerHTML='<img alt="">';node.classList.add('has-avatar');node.firstElementChild.src=row.url;return;}
-    if(!row){row={nodes:new Set(),url:''};avatarCache.set(who,row);avatarQueue.push({gen:avatarGeneration,path:typingPicture(who),row});}
+    let row=avatarCache.get(who);if(row?.url){row.nodes.add(node);node.innerHTML='<img alt="">';node.classList.add('has-avatar');node.firstElementChild.src=row.url;return;}
+    if(!row){row={nodes:new Set(),url:''};avatarCache.set(who,row);avatarQueue.push({gen:avatarGeneration,path:typingPicture(who),scope:state.localScope,who,row});}
     row.nodes.add(node);pumpMessageAvatars();
   }
   const personId=x=>String(x||'').trim().toLowerCase().replace(/:\d+(?=@)/,'').replace(/@c\.us$/,'@s.whatsapp.net');
@@ -3110,6 +3108,7 @@
 
   // [GROUP-PROFILE v8.59.0] صورة المجموعة (أو الشخص) في الرأس فوق «الهيك».
   // رمز محايد احتياطي عند غياب الصورة أو فشل تحميلها.
+  let headerAvatarTimer=null;
   function paintAvatar(isDirect) {
     const avatar = el('hck-av');
     if (!avatar) return;
@@ -3118,6 +3117,7 @@
     const key = (isDirect ? 'dm:' : 'group:') + sourceNumberId + ':' + jid;
     if (state.avatarKey === key) return;
     state.avatarKey = key;
+    clearInterval(headerAvatarTimer);headerAvatarTimer=null;
     avatar.innerHTML = CHAT_AVATAR_ICON;
     const pic = window.BOT_API_URL((isDirect ? '/api/wa/chats/pic?jid=' : '/api/wa/chat/group/pic?jid=') + encodeURIComponent(jid) +
       '&sourceNumberId=' + encodeURIComponent(sourceNumberId) + '&token=' + encodeURIComponent(tokenOf()) + '&v=' + Date.now() + (state.phoneNumber ? '&phoneNumber=' + encodeURIComponent(state.phoneNumber) : ''));
@@ -3127,7 +3127,10 @@
     image.onload = () => { try { if (state.jid === jid && state.scopeEpoch===epoch) { avatar.textContent = ''; avatar.appendChild(image); } } catch { } };
     image.onerror = () => { try { if (state.jid === jid && state.scopeEpoch===epoch) avatar.innerHTML = CHAT_AVATAR_ICON; } catch { } };
     const scope=state.localScope;if(!scope){image.src=pic;return;}
-    window.LocalFileCache.resolve(scope,'profile',jid,pic).then(url=>{if(url&&state.jid===jid&&state.scopeEpoch===epoch)image.src=url}).catch(()=>{if(state.jid===jid&&state.scopeEpoch===epoch)avatar.innerHTML=CHAT_AVATAR_ICON});
+    const update=url=>{if(url&&state.jid===jid&&state.scopeEpoch===epoch)image.src=url};
+    const refresh=()=>window.LocalFileCache.resolve(scope,'profile',jid,pic,{onUpdate:update}).then(update).catch(()=>{});
+    void refresh();
+    headerAvatarTimer=setInterval(()=>{if(state.jid!==jid||state.scopeEpoch!==epoch||!avatar.isConnected){clearInterval(headerAvatarTimer);headerAvatarTimer=null;return}if(!document.hidden)void refresh()},120000);
   }
 
   let pickerGeneration=0;

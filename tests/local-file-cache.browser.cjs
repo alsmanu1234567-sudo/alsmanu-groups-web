@@ -9,7 +9,7 @@ const fs=require('fs'),http=require('http'),path=require('path'),assert=require(
  const once=await LocalFileCache.resolve(a,'media','once','/once',{jid,message:{id:'once',viewOnce:true}});let afterOnce=count;
  LocalFileCache.forget('media',id);await LocalChatStore.saveMessages(a,jid,[{id:'img1',revoked:true}]);const removed=await LocalChatStore.readMedia(a,'media',id);
  account={serverId:'b'.repeat(32),phone:a.phone,sourceNumberId:'n1'};const cross=await LocalChatStore.readMedia(account,'profile',jid);
- return {first,second,profiles,once,afterOnce,removed:removed===null,cross:cross===null};});
- assert.deepEqual(res,{first:1,second:1,profiles:2,once:'/once',afterOnce:2,removed:true,cross:true});console.log('PASS cached media and profiles, view-once exclusion, revocation and server isolation');
+ return {first,second,profiles,once,afterOnce,removed:removed===null,cross:cross!==null};});
+ assert.deepEqual(res,{first:1,second:1,profiles:3,once:'/once',afterOnce:3,removed:true,cross:true});console.log('PASS cached media and profiles, view-once exclusion, revocation and same-number sharing');
  }finally{await browser.close();server.closeAllConnections?.();await new Promise(r=>server.close(r))}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -130,7 +130,7 @@
     const preview=chat.preview?(chat.fromMe?'أنت: '+chat.preview:chat.preview):'ابدأ المحادثة';
     const number=chat.number?'<bdi dir="ltr">+'+esc(chat.number)+'</bdi>':'الرقم غير متاح';
     return `<article class="ch-row" data-jid="${esc(chat.jid)}" role="button" tabindex="0" aria-label="فتح محادثة ${esc(displayName)}">
-      <div class="ch-av noimg"><img onload="this.parentNode.classList.remove('noimg')" data-cache-profile="${esc(chat.jid)}" alt="" loading="lazy" onerror="this.style.display='none';this.parentNode.classList.add('noimg')"><span class="ch-initial">${initial(displayName,chat.number)}</span></div>
+      <div class="ch-av noimg"><img onload="this.style.display='';this.parentNode.classList.remove('noimg')" data-cache-profile="${esc(chat.jid)}" alt="" loading="lazy" onerror="this.style.display='none';this.parentNode.classList.add('noimg')"><span class="ch-initial">${initial(displayName,chat.number)}</span></div>
       <div class="ch-main"><div class="ch-top"><b>${esc(displayName)}</b><span class="ch-time">${esc(timeOf(chat.lastTs))}</span></div><div class="ch-num">${number}</div><div class="ch-prev">${esc(preview)}</div></div>
       <button type="button" class="wa-row-actions" data-row-actions aria-label="خيارات ${esc(displayName)}" title="خيارات المحادثة">⋮</button>
     </article>`;
@@ -273,7 +273,7 @@
     if (find) {
       find.oninput = (event) => { state.filter = event.target.value.trim(); repaintList(); };
     }
-    root?.querySelectorAll('[data-cache-profile]').forEach(img=>{const account=state.account,jid=img.dataset.cacheProfile;if(!account)return;window.LocalFileCache?.resolve(account,'profile',jid,PIC(jid)).then(url=>{if(url&&img.isConnected&&account===state.account)img.src=url}).catch(()=>{if(img.isConnected){img.style.display='none';img.parentNode.classList.add('noimg')}})});
+    root?.querySelectorAll('[data-cache-profile]').forEach(img=>{const account=state.account,jid=img.dataset.cacheProfile;if(!account)return;window.LocalFileCache?.resolve(account,'profile',jid,PIC(jid),{onUpdate:url=>{if(img.isConnected&&account===state.account)img.src=url}}).then(url=>{if(url&&img.isConnected&&account===state.account)img.src=url}).catch(()=>{if(img.isConnected){img.style.display='none';img.parentNode.classList.add('noimg')}})});
     root?.querySelectorAll('.ch-row').forEach((node) => {
       window.ChatListControls.wireRow(node,()=>openRowActions(node.dataset.jid));
       node.onclick = (event) => {
