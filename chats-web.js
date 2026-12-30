@@ -11,7 +11,9 @@
     catch { return window.TOKEN || ''; }
   };
   let root = null;
-  let state = { chats: [], numbers: [], sourceNumberId: '', scopeEpoch: 0, filter: '', busy: false, message: '', archiveWarning: '', refreshing: false, lastRefresh: 0, account: null, showArchive: false, category: 'all', renderEpoch: 0, blocked: false };
+  const sameAccount=(a,b)=>!!a&&!!b&&a.serverId===b.serverId&&a.phone===b.phone&&a.sourceNumberId===b.sourceNumberId;
+  const activeTab=()=>typeof TAB==='undefined'||TAB==='chats';
+  let state = { loaded: false, chats: [], numbers: [], sourceNumberId: '', scopeEpoch: 0, filter: '', busy: false, message: '', archiveWarning: '', refreshing: false, lastRefresh: 0, account: null, showArchive: false, category: 'all', renderEpoch: 0, blocked: false };
 
   // [CHATS v8.59.1] سبب «أضغط إضافة ولا يصير شي»: نافذة الإضافة/الإعدادات تُلحق
   // بـdocument.body لا بجذر التبويب، وكان el() يبحث داخل الجذر فقط ⇒ كل عناصر
@@ -443,20 +445,20 @@
   }
 
   async function updateChats(out,account){
-    if(!account||window.SingleAccountContext?.snapshot()?.sourceNumberId!==account.sourceNumberId)return;
+    if(!sameAccount(account,window.SingleAccountContext?.snapshot()))return;
     const rows=Array.isArray(out.chats)?out.chats.filter(c=>/@(?:s\.whatsapp\.net|lid)$/i.test(String(c.jid||''))):[];
     let warning=out.archiveWarning||'';
     try{await window.LocalChatStore.saveChatList(account,rows);const cached=await window.LocalChatStore.listChats(account),byId=new Map(cached.map(c=>[c.jid,c]));
       for(const row of rows){const saved=byId.get(row.jid);row.archived=!!saved?.archived;row.favorite=!!saved?.favorite;}
     }catch(e){warning=[warning,'لم تُحفظ القائمة على الجهاز: '+e.message].filter(Boolean).join(' · ')}
-    if(window.SingleAccountContext?.snapshot()?.sourceNumberId!==account.sourceNumberId)return;
-    state.chats=rows;state.archiveWarning=warning;
+    if(!sameAccount(account,window.SingleAccountContext?.snapshot()))return;
+    state.chats=rows;state.loaded=true;state.archiveWarning=warning;
   }
   window.addEventListener('single-account-context',e=>{
     const detail=e.detail||{},active=root?.isConnected&&(typeof TAB==='undefined'||TAB==='chats');
     if(detail.status==='ready'&&state.blocked){state.blocked=false;if(active)setTimeout(()=>{if(root?.isConnected&&(typeof TAB==='undefined'||TAB==='chats'))void window.ChatsUI.render(root)},0);return;}
-    if(detail.status!=='blocked'&&!(detail.status==='ready'&&detail.changed&&state.sourceNumberId&&state.sourceNumberId!==detail.account?.sourceNumberId))return;
-    state.blocked=true;state.scopeEpoch++;state.renderEpoch++;state.sourceNumberId='';state.account=null;state.chats=[];window.ChatsUI?.stopAutoRefresh();
+    if(detail.status!=='blocked'&&!(detail.status==='ready'&&detail.changed&&state.account&&!sameAccount(state.account,detail.account)))return;
+    state.blocked=true;state.scopeEpoch++;state.renderEpoch++;state.sourceNumberId='';state.account=null;state.chats=[];state.loaded=false;window.ChatsUI?.stopAutoRefresh();
     if(active){root.innerHTML=`<div class="ch-empty"><b>⚠ توقف عرض المحادثات</b>${esc(detail.message||'تغيّر الرقم المتصل')}<br><br><button class="ch-add" id="ch-retry">إعادة المحاولة</button></div>`;root.querySelector('#ch-retry')?.addEventListener('click',()=>window.ChatsUI.render(root));}
   });
 
@@ -464,22 +466,29 @@
     getSelectedSource(){return state.sourceNumberId;},
     async render(view) {
       window.ChatsUI.stopAutoRefresh();root=view;const request=++state.renderEpoch;
-      view.innerHTML='<div class="ch-empty">جارٍ التحقق من رقم واتساب…</div>';
+      const isCurrent=()=>request===state.renderEpoch&&view.isConnected&&root===view&&activeTab();
+      let account=window.SingleAccountContext?.snapshot();
+      if(!account)view.innerHTML='<div class="ch-empty">جارٍ التحقق من رقم واتساب…</div>';
       try{
-        const account=await window.SingleAccountContext.refresh();
-        if(request!==state.renderEpoch||!view.isConnected||!account)return;
-        if(state.sourceNumberId!==account.sourceNumberId){state.scopeEpoch++;state.chats=[];state.showArchive=false;}
+        account=account||await window.SingleAccountContext.refresh();
+        if(!isCurrent()||!account||!sameAccount(account,window.SingleAccountContext.snapshot()))return;
+        if(!sameAccount(state.account,account)){state.scopeEpoch++;state.chats=[];state.loaded=false;state.showArchive=false;}
         state.blocked=false;state.account=account;state.sourceNumberId=account.sourceNumberId;
-        const out=await api('/api/wa/chats');if(request!==state.renderEpoch||!view.isConnected)return;
-        await updateChats(out,account);if(request!==state.renderEpoch||!view.isConnected)return;
+        if(state.loaded){
+          paint(view);window.ChatsUI.startAutoRefresh();void window.ChatsUI.refresh(false);return;
+        }
+        view.innerHTML='<div class="ch-empty">جارٍ تحميل المحادثات…</div>';
+        const out=await api('/api/wa/chats');if(!isCurrent()||!sameAccount(account,window.SingleAccountContext.snapshot()))return;
+        await updateChats(out,account);if(!isCurrent()||!sameAccount(account,window.SingleAccountContext.snapshot()))return;
         paint(view);window.ChatsUI.startAutoRefresh();
       }catch(error){
-        if(request!==state.renderEpoch||!view.isConnected)return;
-        state.blocked=true;state.scopeEpoch++;state.sourceNumberId='';state.account=null;state.chats=[];
+        if(!isCurrent())return;
+        state.blocked=true;state.scopeEpoch++;state.sourceNumberId='';state.account=null;state.chats=[];state.loaded=false;
         view.innerHTML=`<div class="ch-empty"><b>⚠ لم تُعرض المحادثات</b>${esc(error.message)}<br><br><button class="ch-add" id="ch-retry">إعادة المحاولة</button></div>`;
         view.querySelector('#ch-retry')?.addEventListener('click',()=>window.ChatsUI.render(view));
       }
     },
+    leave(){state.renderEpoch++;window.ChatsUI.stopAutoRefresh();},
     // [FAST v8.59.0] تُنادى من واجهة المحادثة لحظة وصول رسالة، فلا تنتظر
     // القائمة المؤقّت الدوري (30 ثانية) حتى يظهر مرسل جديد أو نصه الأخير.
     // بلا وميض: نحدّث النموذج ثم نعيد رسم الصفوف فقط، ونتجاهل النداءات المتلاحقة.
@@ -492,7 +501,7 @@
       const account=state.account;return api('/api/wa/chats')
         .then(async(out) => {
           await updateChats(out,account);
-          if (root && account===state.account) repaintList();
+          if (listActive() && sameAccount(account,state.account) && sameAccount(account,window.SingleAccountContext?.snapshot())) repaintList();
         })
         .catch(() => { })
         .finally(() => { state.refreshing = false; });

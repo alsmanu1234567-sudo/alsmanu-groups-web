@@ -493,7 +493,7 @@ async function addChannel(jsonStr){
 
 // ─── التبويبات ──────────────────────────────────────────────────
 function selectTab(tab, shouldRender=true){
-  if (TAB === "chats" && tab !== "chats") window.ChatsUI?.stopAutoRefresh?.();
+  if (TAB === "chats" && tab !== "chats") window.ChatsUI?.leave?.();
   if (TAB === "groups" && tab !== "groups") window.GroupChatList?.stop?.();
   if (TAB === "schedule" && tab !== "schedule" && typeof window.ScheduleUI?.leave === "function" && !window.ScheduleUI.leave()) return;
   TAB = ["dashboard", "schedule", "messages", "groups", "chats", "members", "channels", "replies", "ai", "mymsgs", "autoJoin", "status", "sessions", "settings", "groupAdmin", "you"].includes(tab) ? tab : "rules";
@@ -2296,7 +2296,7 @@ setInterval(()=>{if(!document.hidden)load()}, 50000);
 <script defer src="./chat-list-controls.js?v=wa3"></script>
 <script defer src="./group-list-web.js?v=wa4" onload="if(typeof TAB !== 'undefined' && TAB === 'groups') render()"></script>
 <script defer src="./nav-shell.js?v=reconnect2"></script>
-<script defer src="./chats-web.js?v=wa4" onload="if (typeof TAB !== 'undefined' && TAB === 'chats') render()"></script>
+<script defer src="./chats-web.js?v=wa5" onload="if (typeof TAB !== 'undefined' && TAB === 'chats') render()"></script>
 <script defer src="./group-chat-web.js?v=chatlist9-samar-reconnect2"></script>
 </body>
 </html>
