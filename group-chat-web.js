@@ -2592,7 +2592,7 @@
       if(!alive())return false;if(!url||url==='#')throw Error('تعذّر الوصول إلى السيرفر');
       const mime=kind==='video'?videoMime({type:blob.type,name}):String(blob.type||'application/octet-stream');
       const json=await new Promise((resolve,reject)=>{
-        const xhr=active.xhr=new XMLHttpRequest();xhr.open('POST',url,true);xhr.timeout=300000;
+        const xhr=active.xhr=new XMLHttpRequest();xhr.open('POST',url,true);xhr.timeout=kind==='video'?0:300000;
         xhr.setRequestHeader('x-webapp-token',tokenOf());xhr.setRequestHeader('content-type','application/octet-stream');xhr.setRequestHeader('x-mime',mime);xhr.setRequestHeader('x-file-name',encodeURIComponent(name||''));
         xhr.upload.onprogress=e=>{if(!alive())return;if(e.lengthComputable&&e.total>0)paint('جارٍ الرفع من جهازك إلى البوت…',Math.min(100,e.loaded/e.total*100));else paint('جارٍ رفع الملف إلى البوت…',null)};
         xhr.upload.onload=()=>{if(!alive())return;active.waitingServer=true;paint('اكتمل الرفع للبوت · جارٍ الإرسال إلى واتساب وانتظار التأكيد…',100);setNote('⏳ البوت يرسل الملف إلى واتساب…','warn')};
@@ -2609,8 +2609,8 @@
     finally{if(mediaUpload===active)mediaUpload=null;}
   }
   async function uploadFile(file,kindOverride='') {
-    const kind=kindOverride||kindOfFile(file),limit=(kind==='video'?64:16)*1024*1024;
-    if(file.size>limit){const text='الحجم أكبر من '+(limit/1024/1024)+' ميجابايت';setNote('❌ '+text,'err');toast(text);return false;}
+    const kind=kindOverride||kindOfFile(file),limit=16*1024*1024;
+    if(kind!=='video'&&file.size>limit){const text='الحجم أكبر من 16 ميجابايت';setNote('❌ '+text,'err');toast(text);return false;}
     if(!file.size){toast('الملف فارغ');return false;}
     return uploadBlob(file,kind,file.name||'ملف');
   }
