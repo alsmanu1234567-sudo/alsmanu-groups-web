@@ -16,7 +16,7 @@
 
   let root = null;
   let busy = false;
-  const S = { loaded: false, loading: false, error: '', data: null, mode: 'text', audience: new Set(), filter: '', showHistory: true, privacy: null, privBusy: false };
+  const S = { loaded: false, loading: false, error: '', data: null, mode: 'text', audience: new Set(), filter: '', showHistory: true, privacy: null, privBusy: false, numbers:'', account:null };
 
   // x-webapp-token إلزامي لـ guard()
   function tokenOf() {
@@ -108,11 +108,11 @@
   }
 
   async function loadPrivacy() {
-    try {
-      S.privacy = await api('/api/status/privacy');
-    } catch (e) {
-      S.privacy = { connected: false, error: e.message || 'تعذّر قراءة الخصوصية', modes: [], mode: '' };
-    }
+    S.privacy = { connected:true, mode:'', modes:[
+      {mode:'contacts',label:'جهات الاتصال',note:'اضبطها في واتساب'},
+      {mode:'contact_blacklist',label:'جهات الاتصال ما عدا…',note:'اضبطها في واتساب'},
+      {mode:'none',label:'لا أحد',note:'اضبطها في واتساب'}
+    ] };
     return S.privacy;
   }
 
@@ -154,9 +154,9 @@
         '<span class="st-pill ' + (connected ? 'on' : 'off') + '"><i>●</i>' + (connected ? 'متصل ' + esc(d.active || '') : 'غير متصل') + '</span>' +
       '</div>' +
       '<div class="st-stats">' +
-        '<div class="st-stat"><b>' + hist.length + '</b><span>حالة مرسلة</span></div>' +
+        '<div class="st-stat"><b>' + hist.length + '</b><span>محاولة نشر</span></div>' +
         '<div class="st-stat"><b>' + audience.length + '</b><span>مستثنى</span></div>' +
-        '<div class="st-stat"><b>' + esc(pvLabel(S.privacy)) + '</b><span>خصوصية الحالة</span></div>' +
+        '<div class="st-stat"><b>غير مؤكدة</b><span>خصوصية واتساب</span></div>' +
       '</div>' +
       (connected ? '' : '<div class="st-warn">⚠️ واتساب غير متصل — لا يمكن النشر الآن. اربط الرقم من البوت أولاً.</div>') +
     '</div>';
@@ -186,10 +186,15 @@
         '<div class="st-prev" id="stPrev"></div></div>';
     }
 
+    html += '<div class="st-card"><div class="nm">👥 الأرقام التي تريد أن ترى الحالة</div>' +
+      '<div class="meta">اكتب الأرقام برمز الدولة، كل رقم في سطر. سنضيف رقمك تلقائياً. ترك الخانة فارغة يحاول النشر لحسابك فقط؛ الظهور يعتمد على واتساب.</div>' +
+      '<textarea class="st-ta" id="stNumbers" placeholder="+249123456789\n+201234567890">' + esc(S.numbers) + '</textarea>' +
+      '<div class="st-note">لا يوجد خيار «الجميع» لحالات واتساب. الأشخاص المحددون قد لا يرون الحالة إذا لم تسمح إعدادات واتساب أو لم تصل إليهم.</div></div>';
+
     // ─── زر النشر ───
     html += '<div class="st-row" style="margin-bottom:12px">' +
       '<button class="st-btn p" id="stPublish" ' + (connected ? '' : 'disabled') + '>🚀 نشر الحالة</button>' +
-      '<button class="st-btn" id="stAudience">🌍 خصوصية الحالة</button>' +
+      '<button class="st-btn" id="stAudience" disabled>🌍 خصوصية الحالة</button>' +
       '<button class="st-btn" id="stReload">↻ تحديث</button>' +
     '</div>';
 
@@ -197,8 +202,7 @@
     const pv = S.privacy || {};
     const modes = Array.isArray(pv.modes) ? pv.modes : [];
     html += '<div class="st-card"><div class="nm">🌍 من يرى حالاتك؟</div>' +
-      '<div class="meta">واتساب لا يسمح باختيار أشخاص لكل حالة — الحالتان تُنشران حسب ' +
-      '<b>خصوصية الحالة</b> في حسابك. اختر الوضع هنا وسيُطبَّق على واتساب فعلياً.</div>';
+      '<div class="st-warn">تغيير خصوصية الحالة من هنا متوقف مؤقتاً لأن المكتبة لم تؤكد إمكانية تطبيقها بأمان. اضبطها من واتساب. النشر هنا يستخدم الأرقام التي تكتبها أعلاه.</div>';
     if (!pv.connected) {
       html += '<div class="st-warn">⚠️ واتساب غير متصل — لا يمكن قراءة الخصوصية الآن.</div>';
     } else if (!modes.length) {
@@ -206,7 +210,7 @@
     } else {
       html += '<div style="margin-top:9px">' + modes.map((m) =>
         '<label class="st-mode ' + (pv.mode === m.mode ? 'act' : '') + '">' +
-        '<input type="radio" name="stPriv" value="' + esc(m.mode) + '"' + (pv.mode === m.mode ? ' checked' : '') + '>' +
+        '<input disabled type="radio" name="stPriv" value="' + esc(m.mode) + '"' + (pv.mode === m.mode ? ' checked' : '') + '>' +
         '<span><b>' + esc(m.label) + '</b><small>' + esc(m.note) + '</small></span></label>').join('') + '</div>';
       if (pv.mode === 'contact_blacklist' || (!pv.mode && pv.excluded?.length)) {
         const cm = (S.data && S.data.contactsMeta) || {};
@@ -220,9 +224,8 @@
             '<button class="st-btn" id="stNone">إلغاء الاستثناءات</button>' +
           '</div>';
       }
-      html += '<div class="row" style="margin-top:9px"><button class="st-btn p" id="stSavePriv">💾 تطبيق الخصوصية</button></div>';
-      html += '<div class="st-note">🔒 هذه هي الطريقة الوحيدة في واتساب. لو أردت «نشراً لشخص واحد»، ' +
-        'اختر <b>جهات الاتصال ما عدا…</b> ثم استثنِ الكل. تبقى الحالة في سجلك أنت.</div>';
+      html += '<div class="row" style="margin-top:9px"><button class="st-btn p" disabled id="stSavePriv">💾 تطبيق الخصوصية</button></div>';
+
     }
     html += '</div>';
 
@@ -236,7 +239,7 @@
           const type = String(h.type || 'text');
           return '<div class="st-hrow"><span class="ic">' + iconOf(type) + '</span>' +
             '<span class="tx">' + (String(h.text || '').trim() ? esc(String(h.text).slice(0, 160)) : '<i style="color:#8fa3ad">بلا نص</i>') +
-            '<br><span class="meta">' + esc(h.recipients || 0) + ' مستلم · ' + esc(h.account || '') + '</span></span>' +
+            '<br><span class="meta">' + esc(h.recipients || 0) + ' مستلم محدد · ' + esc(h.account || '') + (h.visibilityConfirmed===false?' · الظهور غير مؤكد':'') + '</span></span>' +
             '<span class="dt">' + esc(fmtDate(h.date)) + '</span></div>';
         }).join('') + '</div>';
       }
@@ -285,8 +288,12 @@
     S.loading = true; S.error = '';
     root.innerHTML = loadingShell();
     try {
-      const data = await api('/api/status/overview');
-      S.data = data || {};
+      const account=await window.SingleAccountContext.refresh();
+      if(!account)throw Error('تعذر التحقق من الرقم المتصل');
+      const data = await api('/api/status/overview?sourceNumberId='+encodeURIComponent(account.sourceNumberId));
+      if(String(data?.active||'').replace(/^\+/,'')!==account.phone)throw Error('رقم الحالات لا يطابق الرقم المتحقق');
+      const current=window.SingleAccountContext.snapshot();if(!current||current.serverId!==account.serverId||current.sourceNumberId!==account.sourceNumberId)throw Error('تغيّر الرقم أو السيرفر');
+      S.account=account;S.data = {...data,history:(data.history||[]).filter(h=>String(h.account||'')===account.phone)};
       // الخصوصية إلزامية للعرض — ولا تُفشل الصفحة إن تعذّرت
       await loadPrivacy();
       S.loaded = true;
@@ -312,6 +319,7 @@
     if (S.loading) { root.innerHTML = loadingShell(); return; }
     if (S.error) { drawError(); return; }
     root.innerHTML = shell();
+    q('#stNumbers')?.addEventListener('input',e=>{S.numbers=e.target.value});
 
     // التبويبات
     root.querySelectorAll('[data-mode]').forEach((b) => {
@@ -392,7 +400,9 @@
 
   async function publish() {
     if (busy) return;
-    const body = { type: S.mode };
+    const body = { type: S.mode, numbers:S.numbers.split(/[\s,،;؛]+/).filter(Boolean) };
+    if(body.numbers.some(n=>!/^\+?\d{7,20}$/.test(n)))return toast('❌ اكتب الأرقام دولياً برمز الدولة، كل رقم في سطر');
+    if(body.numbers.length>500)return toast('❌ الحد 500 رقم');
     if (S.mode === 'text') {
       body.text = String(q('#stText')?.value || '').trim();
       if (!body.text) return toast('⚠️ اكتب نص الحالة أولاً');
@@ -408,23 +418,16 @@
     busy = true;
     if (btn) { btn.disabled = true; btn.textContent = '⏳ جارٍ النشر…'; }
     try {
-      const r = await api('/api/status/publish', body);
-      const v = r.verification || null;
-      const okLine = v
-        ? (v.delivered ? '✅ واتساب استلم الحالة (ack ' + v.ack + ')' : '⚠️ أُرسلت لكن لم يصل تأكيد الاستلام خلال ' + Math.round((v.checkedMs || 0) / 1000) + 'ث')
-        : '✅ أُرسلت إلى واتساب';
-      toast(okLine + ' · ' + (r.scope || 'حسب خصوصية الحالة') + (r.excluded ? ' (' + r.recipients + ' مستثنى)' : ''));
-      if (S.data) S.verifyNote = {
-        at: new Date().toISOString(),
-        messageId: r.messageId,
-        ack: v ? v.ack : null,
-        delivered: v ? v.delivered : null,
-      };
+      const account=await window.SingleAccountContext.refresh();
+      if(!account||!S.account||account.serverId!==S.account.serverId||account.sourceNumberId!==S.account.sourceNumberId||account.phone!==S.account.phone)throw Error('تغيّر الرقم أو السيرفر؛ لم تُرسل الحالة');
+      body.sourceNumberId=account.sourceNumberId;
+      const r = await api('/api/status/publish-selected', body);
+      toast('⚠️ أُرسل طلب النشر للأرقام المحددة ورقمك؛ الظهور لم يتأكد. راجع واتساب قبل إعادة المحاولة.');
       pickedFile = null;
       S.loaded = false;
       await load(true);
     } catch (e) {
-      toast('❌ ' + e.message);
+      toast('⚠️ '+e.message+'؛ تحقق من حالتك في واتساب قبل إعادة المحاولة لتجنب التكرار.');
     } finally {
       busy = false;
       const b2 = q('#stPublish');
@@ -451,5 +454,12 @@
     render();
   }
 
+  window.addEventListener('single-account-context', (event) => {
+    const d=event.detail||{},a=d.account,old=S.account;
+    const changed=old && a && (old.serverId!==a.serverId||old.sourceNumberId!==a.sourceNumberId||old.phone!==a.phone);
+    if(d.status!=='blocked' && !changed)return;
+    S.account=null;S.loaded=false;S.data=null;S.privacy=null;S.numbers='';S.audience.clear();
+    if(root?.querySelector('.st-hero')){S.error=d.message||'تغيّر الرقم أو السيرفر؛ أعد التحقق';drawError();}
+  });
   window.StatusUI = { mount, render: mount, reload: () => { S.loaded = false; return load(true); } };
 })();
