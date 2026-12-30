@@ -1906,6 +1906,7 @@
         try { out = await api('/api/wa/chat/wait?' + query.toString(), undefined, controller.signal); }
         catch {
           if (generation !== state.streamGeneration) break;
+          setState('إعادة اتصال', '');
           await new Promise((r) => setTimeout(r, 1500));
           continue;
         } finally {
@@ -1913,6 +1914,10 @@
           if (state.lpAbort === controller) state.lpAbort = null;
         }
         if (generation !== state.streamGeneration) break;
+        // A successful empty long poll still confirms the connection to the bot,
+        // not WhatsApp delivery or that the full chat history is available.
+        state.lastEventAt = Date.now();
+        setState('متصل بالبوت', 'live');
         const events = out.events || [];
         for (const item of events) {
           if (item.seq) state.cursor = Math.max(state.cursor, Number(item.seq));

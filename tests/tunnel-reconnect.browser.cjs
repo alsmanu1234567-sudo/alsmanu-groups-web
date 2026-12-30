@@ -4,7 +4,7 @@ const root=path.join(__dirname,'..'),id='a'.repeat(32),token='b'.repeat(64);
 (async()=>{
  const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http://x').pathname;let file=path.join(root,pathname==='/'?'index.html':pathname.slice(1));if(!file.startsWith(root))return res.writeHead(403).end();fs.readFile(file,(err,data)=>{if(err)return res.writeHead(404).end();res.setHeader('Content-Type',file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'application/octet-stream');res.end(data)})});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'/opt/playwright/browsers/chromium-1247/chrome-linux64/chrome',args:['--no-sandbox']});
- let current='old',offline=false,hasEvent=false,denied=false,numberId='numA',phone='+249123456789',waits=[],streams=[],newMessages=0;const pending=[];
+ let current='old',offline=false,hasEvent=false,denied=false,numberId='numA',phone='+249123456789',waits=[],streams=[],newMessages=0,emptyPollSent=false;const pending=[];
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(({id,token})=>{localStorage.setItem('bot_server_selected_v2',id);localStorage.setItem('bot_server_token_v2:'+id,token);window.__loads=(window.__loads||0)+1;window.__reconnects=[];window.addEventListener('bot-server-reconnected',e=>window.__reconnects.push(e.detail));},{id,token});
@@ -25,7 +25,8 @@ const root=path.join(__dirname,'..'),id='a'.repeat(32),token='b'.repeat(64);
    else if(p==='/api/wa/chat/stream'){streams.push(host);return r.fulfill({status:404,body:''})}
    else if(p==='/api/wa/chat/wait'){
     waits.push({host,since:u.searchParams.get('since'),single:u.searchParams.get('singleAccount')});
-    if(host==='new'&&hasEvent&&newMessages++===0)data={ok:true,cursor:1,events:[{seq:1,type:'message',message:{id:'after',text:'وصلت بعد تغيير الرابط',ts:Date.now(),jid:'120363000001@g.us',fromMe:false}}]};
+    if(host==='old'&&!emptyPollSent){emptyPollSent=true;data={ok:true,cursor:0,events:[]};}
+    else if(host==='new'&&hasEvent&&newMessages++===0)data={ok:true,cursor:1,events:[{seq:1,type:'message',message:{id:'after',text:'وصلت بعد تغيير الرابط',ts:Date.now(),jid:'120363000001@g.us',fromMe:false}}]};
     else {pending.push(r);return;}
    }
    return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)}).catch(()=>{});
@@ -33,7 +34,7 @@ const root=path.join(__dirname,'..'),id='a'.repeat(32),token='b'.repeat(64);
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html?section=groups`);
   await page.getByText('مجموعة اختبار').waitFor({timeout:15000});await page.locator('.gl-row').click();await page.getByText('مرحباً').first().waitFor();
   await page.waitForFunction(()=>window.BOT_API_URL('/api/example').startsWith('https://old.trycloudflare.com'),null,{timeout:10000});
-  await page.waitForTimeout(1000);assert.ok(waits.some(w=>w.host==='old'),JSON.stringify(waits));assert.equal(streams.length,0,'Quick Tunnel should use long-poll, not unsupported SSE');
+  await page.waitForFunction(()=>document.querySelector('#hck-state span')?.textContent==='متصل بالبوت',null,{timeout:10000});assert.ok(waits.some(w=>w.host==='old'),JSON.stringify(waits));assert.equal(streams.length,0,'Quick Tunnel should use long-poll, not unsupported SSE');
   assert.ok(waits.filter(w=>w.host==='old').every(w=>w.single==='1'));
   // Keep the old long-poll unresolved while the directory changes. A network
   // failure triggers recovery; no document reload or duplicate write is used.
