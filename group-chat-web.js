@@ -227,6 +227,7 @@
   .hck-vdraft-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.hck-vdraft-choices button{min-width:0;text-align:right;padding:9px;border:1px solid var(--line,#744);border-radius:13px;background:var(--card2,#271b25);color:var(--txt,#fff);font:inherit;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s}.hck-vdraft-choices button:active{transform:scale(.96)}.hck-vdraft-choices button.selected{border-color:var(--acc,#ff8294);box-shadow:inset 0 0 0 1px var(--acc,#ff8294),0 4px 15px #0002}.hck-vdraft-choices button:disabled{opacity:.65;cursor:wait}.hck-vdraft-choices span,.hck-vdraft-choices b,.hck-vdraft-choices small{display:block}.hck-vdraft-choices span{width:22px;height:22px;color:var(--acc,#ff8294)}.hck-vdraft-choices svg{width:100%;height:100%}.hck-vdraft-choices b{font-size:11px;margin-top:4px}.hck-vdraft-choices small{font-size:9px;color:var(--mut,#aaa);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hck-vdraft-live{padding:12px;border:1px solid var(--line,#744);border-radius:15px;background:var(--card2,#271b25);animation:voiceStudioIn .24s ease-out both}.hck-vdraft-live-top{display:flex;align-items:center;gap:7px}.hck-vdraft-live-top i{width:8px;height:8px;border-radius:50%;background:var(--acc,#ff8294);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc,#ff8294) 15%,transparent);animation:voiceStudioPulse 1.5s ease-in-out infinite}.hck-vdraft-live-top b{font-size:11px;flex:1}.hck-vdraft-clock{direction:ltr;font:700 15px ui-monospace,monospace;letter-spacing:1px;font-variant-numeric:tabular-nums;color:var(--txt,#fff)}
   @keyframes voiceStudioPulse{50%{opacity:.45;box-shadow:0 0 0 7px transparent}}.hck-vdraft-wave{display:flex;direction:ltr;align-items:center;justify-content:center;gap:3px;height:54px;overflow:hidden;margin:5px 0}.hck-vdraft-wave i{width:3px;height:42px;flex:1;max-width:5px;border-radius:5px;background:var(--acc,#ff8294);opacity:.82;transform:scaleY(.08);transition:transform .08s linear;will-change:transform}.hck-vdraft-live-foot{display:flex;justify-content:space-between;gap:8px;font-size:10px;color:var(--mut,#aaa)}.hck-vdraft[data-phase="paused"] .hck-vdraft-wave i{opacity:.45}.hck-vdraft[data-phase="paused"] .hck-vdraft-live-top i{animation:none;opacity:.5}
+  .hck-vdraft-duration{margin-top:10px;display:block;font-size:11px;font-weight:700}.hck-vdraft-duration input{display:block;box-sizing:border-box;width:100%;margin:5px 0;padding:8px;border:1px solid var(--line,#744);border-radius:10px;background:var(--card2,#271b25);color:var(--txt,#fff);font:inherit;direction:ltr;text-align:left}.hck-vdraft-duration small{display:block;color:var(--mut,#bbb);font-weight:400;line-height:1.5}.hck-vdraft-duration [role=alert]{color:#f77;margin-top:4px}
   .hck-vdraft-status{font-size:11px;color:var(--mut,#bbb);margin:10px 1px 7px;min-height:16px}.hck-vdraft audio{width:100%;height:34px;margin:0 0 8px}.hck-vdraft [hidden]{display:none!important}.hck-vdraft-actions{display:flex;gap:7px}.hck-vdraft-actions button{flex:1;min-width:0;min-height:42px;border:1px solid var(--line,#744);border-radius:12px;background:var(--card2,#271b25);color:var(--txt,#fff);font:inherit;font-size:11px;font-weight:800;cursor:pointer;transition:transform .16s,opacity .16s}.hck-vdraft-actions button:active{transform:scale(.96)}.hck-vdraft-actions [data-voice-send]{background:var(--acc,#ff8294);border-color:var(--acc,#ff8294);color:var(--accD,#19060a)}.hck-vdraft-actions [data-voice-cancel-inline]{flex:0 0 44px;font-size:17px}.hck-vdraft-actions button:focus-visible,.hck-vdraft-choices button:focus-visible,.hck-vdraft-head button:focus-visible{outline:2px solid var(--acc,#ff8294);outline-offset:2px}
   @media(prefers-reduced-motion:reduce){.hck-vdraft,.hck-vdraft-live,.hck-vdraft-live-top i{animation:none}.hck-vdraft-choices button,.hck-vdraft-wave i,.hck-vdraft-actions button{transition:none}}
 
@@ -2626,7 +2627,7 @@
     if (mime.startsWith('audio/')) return 'audio';
     return 'document';
   }
-  async function uploadBlob(blob, kind, name) {
+  async function uploadBlob(blob, kind, name, voiceDisplaySeconds = null) {
     const epoch=state.scopeEpoch,source=state.sourceNumberId,jid=state.jid,scope=state.localScope,replyId=state.reply?.id || '';
     if(!source || !jid || !scope)throw Error('اختر رقم المحادثة أولاً');
     if(mediaUpload){toast('انتظر انتهاء الملف الحالي قبل رفع ملف آخر');return false;}
@@ -2637,6 +2638,7 @@
     try {
       paint('جارٍ تجهيز الاتصال…',0);setNote('⏳ جارٍ رفع الملف إلى البوت…','warn');
       const query = new URLSearchParams({jid,sourceNumberId:source,kind,phoneNumber:state.phoneNumber || '',caption:name || '',replyTo:replyId,singleAccount:'1'});
+      if(kind==='ptt' && voiceDisplaySeconds!==null)query.set('voiceDisplaySeconds',String(voiceDisplaySeconds));
       const path='/api/wa/chat/send-media?'+query.toString();
       const url=typeof window.BOT_RESOLVE_API_URL==='function'?await window.BOT_RESOLVE_API_URL(path):(typeof window.BOT_API_URL==='function'?window.BOT_API_URL(path):path);
       if(!alive())return false;if(!url||url==='#')throw Error('تعذّر الوصول إلى السيرفر');
@@ -2646,7 +2648,7 @@
         xhr.setRequestHeader('x-webapp-token',tokenOf());xhr.setRequestHeader('content-type','application/octet-stream');xhr.setRequestHeader('x-mime',mime);xhr.setRequestHeader('x-file-name',encodeURIComponent(name||''));
         xhr.upload.onprogress=e=>{if(!alive())return;if(e.lengthComputable&&e.total>0)paint('جارٍ الرفع من جهازك إلى البوت…',Math.min(100,e.loaded/e.total*100));else paint('جارٍ رفع الملف إلى البوت…',null)};
         xhr.upload.onload=()=>{if(!alive())return;active.waitingServer=true;paint('اكتمل الرفع للبوت · جارٍ الإرسال إلى واتساب وانتظار التأكيد…',100);setNote('⏳ البوت يرسل الملف إلى واتساب…','warn')};
-        xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText)}catch{};if(xhr.status===409)void window.SingleAccountContext?.refresh?.().catch(()=>{});if(xhr.status<200||xhr.status>=300)return reject(Error(data.error||('تعذّر الرفع (HTTP '+xhr.status+')')));if(data.sent!==true||!data.id)return reject(Error('لم يتأكد الإرسال؛ ربما وصل الملف. راجع المحادثة قبل إعادة المحاولة'));resolve(data)};
+        xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText)}catch{};if(xhr.status===409)void window.SingleAccountContext?.refresh?.().catch(()=>{});if(xhr.status<200||xhr.status>=300)return reject(Error(data.error||('تعذّر الرفع (HTTP '+xhr.status+')')));if(data.sent!==true||!data.id)return reject(Error('لم يتأكد الإرسال؛ ربما وصل الملف. راجع المحادثة قبل إعادة المحاولة'));if(voiceDisplaySeconds!==null && data.voiceDisplaySeconds!==voiceDisplaySeconds)return reject(Error('أُرسلت الرسالة لكن البوت لم يؤكد مدة العرض؛ حدّث البوت وراجع المحادثة قبل إعادة المحاولة'));resolve(data)};
         xhr.onerror=()=>{window.dispatchEvent(new Event('bot-network-stalled'));reject(Error('انقطع الاتصال؛ قد يكون الملف وصل. راجع المحادثة قبل إعادة المحاولة'))};
         xhr.ontimeout=()=>reject(Error('انتهت المهلة؛ قد يكون الملف وصل. راجع المحادثة قبل إعادة المحاولة'));
         xhr.onabort=()=>reject(Error('أُلغي الرفع؛ إذا اكتمل الرفع فقد يستمر الإرسال، راجع المحادثة'));
@@ -2861,6 +2863,7 @@
     audio.hidden = d.phase !== 'ready';
     if (d.phase === 'ready' && audio.src !== d.url) audio.src = d.url;
     panel.querySelector('[data-voice-cancel]').disabled = d.phase === 'sending';
+    panel.querySelector('[data-voice-duration]').disabled = d.phase === 'sending' || d.phase === 'finishing';
   }
   function startVoiceMeter(d, stream) {
     const Context = window.AudioContext || window.webkitAudioContext;
@@ -2960,7 +2963,18 @@
       }, 120);
     } catch (error) { closeVoiceMeter(d); d.stream?.getTracks().forEach(t=>t.stop()); if (state.rec === d.recorder) state.rec=null; if (voiceDraft === d) { d.phase='error'; d.error='تعذّر فتح الميكروفون: '+error.message; paintVoiceDraft(); } }
   }
+  function voiceDisplaySeconds() {
+    const input=el('hck-voice-panel')?.querySelector('[data-voice-duration]');
+    const error=el('hck-voice-panel')?.querySelector('[data-voice-duration-error]');
+    const raw=input?.value || '';
+    const valid=!input?.validity.badInput && (!raw || (/^\d{1,10}$/.test(raw) && Number(raw)>=1 && Number(raw)<=4294967295));
+    if(error)error.textContent=valid?'':'أدخل عدداً صحيحاً من 1 إلى 4294967295، أو اترك الخانة فارغة';
+    input?.setAttribute('aria-invalid',String(!valid));
+    return valid ? (raw ? Number(raw) : null) : false;
+  }
   async function sendVoiceDraft(d) {
+    const seconds=voiceDisplaySeconds();
+    if(seconds===false){el('hck-voice-panel')?.querySelector('[data-voice-duration]')?.focus();return;}
     if (['recording','paused'].includes(d.phase)) { finishVoiceDraft(d,'send'); return; }
     if (d.phase !== 'ready' || !d.preview) return;
     d.phase='sending'; d.progress=''; paintVoiceDraft();
@@ -2969,7 +2983,7 @@
       const opus = await voiceEffectRequest(d.preview, 'natural', 'opus', d, controller.signal);
       if (voiceDraft !== d || d.epoch !== state.scopeEpoch) return;
       d.progress='جارٍ إرسال الصوت…';paintVoiceDraft();
-      const sent = await uploadBlob(opus, 'ptt', 'رسالة صوتية');
+      const sent = await uploadBlob(opus, 'ptt', 'رسالة صوتية', seconds);
       if (voiceDraft !== d) return;
       if (sent) discardVoiceDraft();
       else { d.phase='ready'; paintVoiceDraft(); }
@@ -2984,9 +2998,11 @@
     panel.innerHTML = `<div class="hck-vdraft-head"><div><small>VOICE STUDIO</small><b>اختار صوتك</b></div><button type="button" data-voice-cancel aria-label="إلغاء التسجيل">×</button></div>
       <div class="hck-vdraft-choices">${voiceChoices.map(([id,icon,name,description])=>`<button type="button" data-voice-choice="${id}" aria-pressed="false"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></span><b>${name}</b><small>${description}</small></button>`).join('')}</div>
       <div class="hck-vdraft-live" hidden><div class="hck-vdraft-live-top"><i></i><b>جارٍ التسجيل</b><time class="hck-vdraft-clock" aria-label="مدة التسجيل">00:00</time></div><div class="hck-vdraft-wave" aria-label="موجة الصوت">${'<i></i>'.repeat(34)}</div><div class="hck-vdraft-live-foot"><span>الطبيعي</span><span class="hck-vdraft-meter-note">الموجة تتفاعل مع صوتك</span></div></div>
+      <label class="hck-vdraft-duration">مدة العرض الوهمية بالثواني (اختياري)<input data-voice-duration type="number" min="1" max="4294967295" step="1" inputmode="numeric" placeholder="مثال: 300" aria-describedby="hck-voice-duration-help hck-voice-duration-error"><small id="hck-voice-duration-help">مدة عرض فقط؛ لا تغيّر مدة التسجيل أو تشغيله. اتركها فارغة للمدة الفعلية؛ قد يختلف العرض حسب واتساب.</small><small id="hck-voice-duration-error" data-voice-duration-error role="alert"></small></label>
       <div class="hck-vdraft-status" role="status" aria-live="polite"></div><audio controls preload="metadata" hidden aria-label="معاينة التسجيل"></audio>
       <div class="hck-vdraft-actions"><button type="button" data-voice-cancel-inline hidden aria-label="إلغاء التسجيل">×</button><button type="button" data-voice-start></button><button type="button" data-voice-pause hidden></button><button type="button" data-voice-review hidden>معاينة</button><button type="button" data-voice-retry hidden>إعادة المحاولة</button><button type="button" data-voice-send hidden>إرسال</button></div>`;
     el('hck-saved').hidden = true; el('hck-saved').before(panel); el('hck-mic').setAttribute('aria-expanded','true');
+    panel.querySelector('[data-voice-duration]').oninput = voiceDisplaySeconds;
     panel.querySelector('[data-voice-cancel]').onclick = discardVoiceDraft;
     panel.querySelector('[data-voice-cancel-inline]').onclick = discardVoiceDraft;
     panel.querySelector('[data-voice-start]').onclick = () => void beginVoiceDraft(d);
