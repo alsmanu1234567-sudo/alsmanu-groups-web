@@ -155,9 +155,12 @@ html[data-chat-design^="modern"] #hck-bg .hck-head{box-shadow:0 1px 2px #0b141a1
 html[data-chat-design^="modern"] #hck-bg .hck-body{gap:3px;padding:12px 15px 18px}
 html[data-chat-design^="modern"] #hck-bg .hck-msg{border-radius:14px;padding:7px 10px 6px;min-width:64px;line-height:1.42}
 html[data-chat-design^="modern"] #hck-bg .hck-msg.me{border-radius:14px}
-html[data-chat-design^="modern"] #hck-bg .hck-wa-tail{margin-top:5px}
-html[data-chat-design^="modern"] #hck-bg .hck-wa-tail::before{content:"";position:absolute;top:0;left:-5px;width:0;height:0;border-top:9px solid var(--card);border-left:8px solid transparent;pointer-events:none}
-html[data-chat-design^="modern"] #hck-bg .hck-wa-tail.me::before{left:auto;right:-5px;border-left:0;border-right:8px solid transparent;border-top-color:var(--wa-mine)}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-tail{margin-top:5px;border-top-left-radius:3px}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-tail.me{border-top-left-radius:14px;border-top-right-radius:3px}
+/* Overlap the curved tail with the small corner: a separate triangle beside a
+   fully rounded corner leaves a visible gap, especially in dark mode. */
+html[data-chat-design^="modern"] #hck-bg .hck-wa-tail::before{content:"";position:absolute;top:0;left:-8px;width:11px;height:10px;border:0;background:var(--card);clip-path:path("M0 0 H11 V10 C6 9 3 4 0 0 Z");pointer-events:none}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-tail.me::before{left:auto;right:-8px;background:var(--wa-mine);transform:scaleX(-1)}
 html[data-chat-design^="modern"] #hck-bg .hck-wa-avatar{margin-left:32px;max-width:min(calc(84% - 32px),568px)}
 html[data-chat-design^="modern"] #hck-bg .hck-wa-avatar .hck-pf{position:absolute;left:-33px;top:0;width:27px;height:27px;min-width:27px}
 html[data-chat-design^="modern"] #hck-bg .hck-wa-text>.hck-txt{display:inline;white-space:pre-wrap;overflow-wrap:anywhere}
