@@ -50,8 +50,8 @@
     {id:'samar',label:'سَمَر · ليلي',preview:['#0a192b','#1c2b40','#4de3c4']},
     {id:'samar-light',label:'سَمَر · نهاري',preview:['#e5f2f6','#ffffff','#4de3c4']},
     {id:'original',label:'الشكل القديم',preview:['#18142e','#433659','#b8a1ff']},
-    {id:'modern',label:'الشكل الجديد · فاتح',preview:['#eff5fc','#ffffff','#1969ed']},
-    {id:'modern-dark',label:'الشكل الجديد · داكن',preview:['#101b2c','#16243b','#1969ed']},
+    {id:'modern',label:'الشكل الجديد · فاتح',preview:['#efeae2','#ffffff','#008069']},
+    {id:'modern-dark',label:'الشكل الجديد · داكن',preview:['#0b141a','#202c33','#00a884']},
   ];
   const normalizeChat=value=>chatCatalog.some(theme=>theme.id===value)?value:'original';
   const readChat=()=>{try{return normalizeChat(localStorage.getItem(chatKey))}catch{return 'original'}};
