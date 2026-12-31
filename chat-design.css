@@ -147,3 +147,39 @@ html[data-chat-design^="modern"] #hck-bg .hck-note.err{color:var(--del)}
 @media(max-width:360px){html[data-chat-design^="modern"] #hck-bg .hck-row .hck-compose-tool{width:34px;padding:7px}html[data-chat-design^="modern"] #hck-bg .hck-head .hck-ico{width:31px}html[data-chat-design^="modern"] #hck-bg .hck-title b{font-size:15px}}
 @media(min-width:801px){html[data-chat-design^="modern"] #hck-bg .hck-body{padding:20px max(6%,(100% - 1000px)/2);gap:6px}html[data-chat-design^="modern"] #hck-bg .hck-foot{padding:0 max(4%,(100% - 1060px)/2) 14px}}
 html[data-chat-design^="modern"] #hck-bg .hck-reply button{background:var(--card2);color:var(--wa-icon)}
+
+/* Refined against Android conversation references: compact time, rounded
+   bubbles and uncluttered message actions. No changes to the other designs. */
+html[data-chat-design="modern"] #hck-bg{--wa-header:#fff}
+html[data-chat-design^="modern"] #hck-bg .hck-head{box-shadow:0 1px 2px #0b141a10}
+html[data-chat-design^="modern"] #hck-bg .hck-body{gap:3px;padding:12px 15px 18px}
+html[data-chat-design^="modern"] #hck-bg .hck-msg{border-radius:14px;padding:7px 10px 6px;min-width:64px;line-height:1.42}
+html[data-chat-design^="modern"] #hck-bg .hck-msg.me{border-radius:14px}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-tail{margin-top:5px}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-tail::before{content:"";position:absolute;top:0;left:-5px;width:0;height:0;border-top:9px solid var(--card);border-left:8px solid transparent;pointer-events:none}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-tail.me::before{left:auto;right:-5px;border-left:0;border-right:8px solid transparent;border-top-color:var(--wa-mine)}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-avatar{margin-left:32px;max-width:min(calc(84% - 32px),568px)}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-avatar .hck-pf{position:absolute;left:-33px;top:0;width:27px;height:27px;min-width:27px}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-text>.hck-txt{display:inline;white-space:pre-wrap;overflow-wrap:anywhere}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-text>.hck-meta{display:inline-flex;vertical-align:baseline;white-space:nowrap;margin:0 6px 0 0;font-size:10px}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-message .hck-meta .hck-wa-more{position:absolute;top:0;left:0;z-index:2;width:28px;height:28px;margin:0;opacity:0;background:var(--card2);transition:opacity .12s}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-message:is(:hover,:focus-within) .hck-wa-more{opacity:1}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-message .hck-wa-more:focus-visible{opacity:1;outline:2px solid var(--acc)}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-visual{padding:4px 4px 6px}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-visual>.hck-media{width:min(68vw,320px);max-width:100%;margin:0;border-radius:11px;object-fit:cover}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-visual>.hck-txt{display:block;padding:5px 6px 0}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-visual>.hck-meta{padding-inline:6px}
+html[data-chat-design^="modern"] #hck-bg .hck-wa-message .hck-samar-voice{width:min(63vw,255px);min-width:0;max-width:100%;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:inherit}
+html[data-chat-design^="modern"] #hck-bg .hck-samar-voice .hck-voice-controls{gap:9px}
+html[data-chat-design^="modern"] #hck-bg .hck-samar-voice .hck-voice-play{width:36px;height:36px;min-width:36px;border-radius:50%;box-shadow:none}
+html[data-chat-design^="modern"] #hck-bg .hck-samar-voice .hck-voice-content{display:flex;align-items:center;gap:8px;min-width:0}
+html[data-chat-design^="modern"] #hck-bg .hck-samar-voice .hck-voice-wave{flex:1;min-width:0}
+html[data-chat-design^="modern"] #hck-bg .hck-samar-voice .hck-voice-times{display:block;color:var(--mut);font-size:11px}
+html[data-chat-design^="modern"] #hck-bg .hck-samar-voice .hck-voice-elapsed{display:none}
+html[data-chat-design^="modern"] #hck-bg .hck-samar-voice-more{position:relative;font-size:12px}
+html[data-chat-design^="modern"] #hck-bg .hck-samar-voice-more summary{position:absolute;inset-inline-end:0;bottom:0;list-style:none;min-width:28px;padding:3px 5px;cursor:pointer;color:var(--mut);text-align:center}
+html[data-chat-design^="modern"] #hck-bg .hck-samar-voice-more[open]{margin-top:8px;padding:8px;border-radius:10px;background:var(--card2);color:var(--txt)}
+html[data-chat-design^="modern"] #hck-bg .hck-samar-voice-more[open] summary{position:static;text-align:end}
+@media(min-width:801px){html[data-chat-design^="modern"] #hck-bg .hck-body{padding:20px max(6%,(100% - 1000px)/2)}}
+/* Media taps open the viewer, so keep a visible action affordance on touch. */
+@media(hover:none){html[data-chat-design^="modern"] #hck-bg .hck-wa-visual .hck-meta .hck-wa-more{opacity:.88}}
