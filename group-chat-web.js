@@ -111,6 +111,8 @@
   .hck-img-overlay{position:fixed;inset:0;z-index:10020;background:#000b;display:flex;align-items:flex-end;justify-content:center;animation:imgfade .2s ease}
   .hck-img-overlay[hidden]{display:none}.hck-img-panel{box-sizing:border-box;width:min(700px,100%);height:min(78dvh,700px);background:#111b19;color:#edf7ef;border:1px solid #4f6a58;border-radius:24px 24px 0 0;display:flex;flex-direction:column;padding:16px;gap:12px;box-shadow:0 -16px 60px #0009;animation:imgup .25s ease}
   .hck-img-head,.hck-img-form{display:flex;align-items:center;gap:8px}.hck-img-head b{flex:1;font-size:18px}.hck-img-panel button,.hck-img-panel input{font:inherit;border:1px solid #526f5c;border-radius:12px;padding:10px;color:inherit;background:#1e3026}.hck-img-panel button{cursor:pointer}.hck-img-form input{flex:1;min-width:0}.hck-img-results{min-height:0;overflow-x:hidden;overflow-y:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:max-content;gap:6px;align-content:start;flex:1 1 0;overscroll-behavior:contain}.hck-img-cell{position:relative;min-width:0;width:100%}.hck-img-cell::before{content:'';display:block;padding-top:100%}.hck-img-panel .hck-img-results .hck-img-cell button{position:absolute;inset:0;display:block;box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;padding:0;overflow:hidden;border-radius:9px;background:#283a2e}.hck-img-results .hck-img-cell img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}.hck-img-source{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#b3ccb9;font-size:12px}.hck-img-source button{white-space:nowrap;padding:7px 10px}.hck-img-status{font-size:13px;min-height:18px;color:#b3ccb9}@keyframes imgup{from{transform:translateY(40px);opacity:.3}to{transform:translateY(0);opacity:1}}@keyframes imgfade{from{opacity:0}to{opacity:1}}@media(prefers-reduced-motion:reduce){.hck-img-panel,.hck-img-overlay{animation:none}}
+  html body #hck-bg .hck-msg.hck-personal:not(.me){background:color-mix(in srgb,#9270ee 22%,var(--card,#211a31))!important;box-shadow:inset -3px 0 #a27cff,0 2px 8px #0002!important}
+  .hck-personal-tag{font-size:10px;font-weight:800;color:var(--txt,#fff);opacity:.85;margin:0 0 4px}
   .hck-mention{color:var(--acc,#89e6b1);font-weight:800;unicode-bidi:isolate}
   .hck-mention-list{max-height:180px;overflow:auto;margin-bottom:8px;padding:7px;border:1px solid var(--line,#466459);border-radius:14px;background:var(--card,#172e27);color:var(--txt,#fff)}
   .hck-mention-list[hidden]{display:none}.hck-mention-list small{display:block;padding:5px;color:var(--mut,#bcd5c8)}
@@ -852,8 +854,15 @@
     const cards=Array.isArray(r.cards)?r.cards.slice(0,10):[];
     return `<div class="hck-rich" dir="auto">${section(r)}${cards.length?`<div class="hck-rich-cards">${cards.map(card=>`<div class="hck-rich-card">${section(card,true)}</div>`).join('')}</div>`:''}${r.kind==='interactive'||r.kind==='poll'?'<div class="hck-rich-note">للعرض فقط · التفاعل من واتساب</div>':''}</div>`;
   }
+  function personalHighlight(m) {
+    if(m.fromMe||m.revoked)return {reply:false,mention:false};
+    const quoted=m.replyTo && state.messages.find(x=>String(x.id)===String(m.replyTo));
+    return {reply:Boolean(quoted ? quoted.fromMe : m.replyToMe),mention:m.mentionedMe===true};
+  }
   function bubble(m, waTail = true) {
     const mine = m.fromMe ? ' me' : '';
+    const personal=personalHighlight(m),personalClass=personal.reply||personal.mention?' hck-personal':'';
+    const personalTag=personalClass?`<div class="hck-personal-tag">${personal.reply?'↩ رد عليك':''}${personal.reply&&personal.mention?' · ':''}${personal.mention?'@ ذكرك':''}</div>`:'';
     const revoked = Boolean(m.revoked);
     const edited = Boolean(m.edited);
     const reply = m.replyTo ? `<div class="hck-rep">↩ ${esc(m.replyPreview || m.replyTo)}</div>` : '';
@@ -901,8 +910,8 @@
       const header=who?`<div class="hck-headline">${who}</div>`:'';
       const meta=`<span class="hck-meta"><span>${esc(m.time||nowTime())}</span>${editedTag}${ticksFor(m)}</span>`;
       const actions=`<div class="hck-samar-actions" hidden role="group" aria-label="إجراءات الرسالة"><button type="button" data-samar-reply>↩ رد</button>${reactBtn?'<button type="button" data-reactbtn>😊 تفاعل</button>':''}${aiBtn?'<button type="button" data-aibtn>✦ رد بالذكاء</button>':''}${editBtn?'<button type="button" data-editbtn>✎ تعديل</button>':''}${dl||''}<button type="button" data-samar-member>معلومات</button></div>`;
-      return `<article tabindex="0" class="hck-msg hck-samar-message${mine}${avatar?' has-sender-avatar':''}${!revoked&&Array.isArray(m.reactions)&&m.reactions.length?' has-reactions':''}${m.pending?' pending':''}${revoked?' revoked':''}" data-id="${esc(m.id)}" data-preview="${esc((m.text||labelOf(m)||'').slice(0,110))}">
-        ${avatar}${header}${reply}${mediaBlock(m)}${richBlock(m)}<div class="hck-samar-copy">${text}${translated}${fallbackText}${deletedLine}${meta}</div>${revoked?'':reactionsBlock(m)}${actions}
+      return `<article tabindex="0" class="hck-msg hck-samar-message${mine}${personalClass}${avatar?' has-sender-avatar':''}${!revoked&&Array.isArray(m.reactions)&&m.reactions.length?' has-reactions':''}${m.pending?' pending':''}${revoked?' revoked':''}" data-id="${esc(m.id)}" data-preview="${esc((m.text||labelOf(m)||'').slice(0,110))}">
+        ${avatar}${header}${personalTag}${reply}${mediaBlock(m)}${richBlock(m)}<div class="hck-samar-copy">${text}${translated}${fallbackText}${deletedLine}${meta}</div>${revoked?'':reactionsBlock(m)}${actions}
       </article>`;
     }
     if(modern){
@@ -912,15 +921,15 @@
       const visual=!!(m.hasMedia||m.thumb)&&m.type!=='sticker'&&(isImage(m)||isVideo(m));
       const actions=`<div class="hck-samar-actions" hidden role="group" aria-label="إجراءات الرسالة"><button type="button" data-samar-reply>↩ رد</button>${reactBtn?'<button type="button" data-reactbtn>☺ تفاعل</button>':''}${editBtn?'<button type="button" data-editbtn>✎ تعديل</button>':''}${dl||''}<button type="button" data-samar-member>معلومات</button></div>`;
       const visibleAi=aiBtn?'<button type="button" class="hck-wa-ai" data-aibtn aria-label="رد بالذكاء الاصطناعي">✦ رد بالذكاء</button>':'';
-      return `<article tabindex="0" class="hck-msg hck-wa-message${mine}${waTail?' hck-wa-tail':''}${avatar?' hck-wa-avatar':''}${simpleText?' hck-wa-text':''}${visual?' hck-wa-visual':''}${m.pending?' pending':''}${revoked?' revoked':''}" data-id="${esc(m.id)}" data-preview="${esc((m.text||labelOf(m)||'').slice(0,110))}">
-        ${headline}${reply}${mediaBlock(m)}${richBlock(m)}${text}${translated}${fallbackText}${deletedLine}${revoked?'':reactionsBlock(m)}
+      return `<article tabindex="0" class="hck-msg hck-wa-message${mine}${personalClass}${waTail?' hck-wa-tail':''}${avatar?' hck-wa-avatar':''}${simpleText?' hck-wa-text':''}${visual?' hck-wa-visual':''}${m.pending?' pending':''}${revoked?' revoked':''}" data-id="${esc(m.id)}" data-preview="${esc((m.text||labelOf(m)||'').slice(0,110))}">
+        ${headline}${personalTag}${reply}${mediaBlock(m)}${richBlock(m)}${text}${translated}${fallbackText}${deletedLine}${revoked?'':reactionsBlock(m)}
         <div class="hck-meta"><span>${esc(m.time||nowTime())}</span>${editedTag}${ticksFor(m)}<button type="button" class="hck-wa-more" data-wa-actions-toggle aria-label="إجراءات الرسالة" title="إجراءات الرسالة">⋮</button></div>${visibleAi}${actions}
       </article>`;
     }
     const avatar=m.fromMe && /^(modern|samar)/.test(document.documentElement.dataset.chatDesign||'') ? '' : profileCircle(m);
     const headline=avatar||who||reply?`<div class="hck-headline">${avatar}<div style="flex:1;min-width:0">${who}${reply}</div></div>`:'';
-    return `<article class="hck-msg${mine}${m.pending ? ' pending' : ''}${revoked ? ' revoked' : ''}" data-id="${esc(m.id)}" data-preview="${esc((m.text || labelOf(m) || '').slice(0, 110))}">
-      ${headline}
+    return `<article class="hck-msg${mine}${personalClass}${m.pending ? ' pending' : ''}${revoked ? ' revoked' : ''}" data-id="${esc(m.id)}" data-preview="${esc((m.text || labelOf(m) || '').slice(0, 110))}">
+      ${headline}${personalTag}
       ${text}${translated}${fallbackText}${deletedLine}${mediaBlock(m)}${richBlock(m)}${revoked ? '' : reactionsBlock(m)}
       <div class="hck-meta"><span>${esc(m.time || nowTime())}</span>${editedTag}${dl}${aiBtn}${editBtn}${reactBtn}${ticksFor(m)}</div>
     </article>`;

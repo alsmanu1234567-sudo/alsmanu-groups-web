@@ -188,3 +188,6 @@
 @media(min-width:700px){.ar-type-overlay{align-items:center}.ar-type-dialog{max-height:min(85dvh,780px)}}
 @media(max-width:390px){.ar-type-overlay{padding:0}.ar-type-dialog{width:100%;max-height:88dvh;border-radius:23px 23px 0 0}.ar-type-head{padding-inline:16px}.ar-type-search{margin-inline:16px}.ar-type-tabs,.ar-type-list{padding-inline:16px}.ar-type-option{gap:7px;padding:8px}.ar-type-option-copy strong{font-size:11px}.ar-type-option-icon{width:33px;height:33px;font-size:16px}}
 @media(prefers-reduced-motion:reduce){.ar-type-trigger{transition:none}}
+
+/* Target choice cards share the accessible reply-type sheet styling. */
+.ar-target-grid{display:grid;grid-template-columns:1fr;gap:8px;padding-top:4px}.ar-target-grid .ar-type-option{min-height:67px}.ar-target-dialog{max-width:570px}

@@ -48,9 +48,9 @@
          const key=JSON.stringify([scope.key,...parts.slice(1)]),prior=maps[name].get(key);
          if(!prior||(name==='messages'&&row.tombstone&&!prior.tombstone)||(!(name==='messages'&&prior.tombstone)&&Number(row.updatedAt||0)>Number(prior.updatedAt||0))){
           const chosen={...row,key,scope:scope.key};
-          if(name==='chats'&&prior?.data&&chosen.data){chosen.data={...chosen.data};for(const f of ['archived','favorite','unreadTracking','unreadCursor','unreadCount','unreadMention','unreadGap'])if(chosen.data[f]===undefined&&prior.data[f]!==undefined)chosen.data[f]=prior.data[f];chosen.size=byteSize(chosen.data)}
+          if(name==='chats'&&prior?.data&&chosen.data){chosen.data={...chosen.data};for(const f of ['archived','favorite','unreadTracking','unreadCursor','unreadCount','unreadMention','unreadReply','unreadGap'])if(chosen.data[f]===undefined&&prior.data[f]!==undefined)chosen.data[f]=prior.data[f];chosen.size=byteSize(chosen.data)}
           maps[name].set(key,chosen);
-         }else if(name==='chats'&&prior.data&&row.data){for(const f of ['archived','favorite','unreadTracking','unreadCursor','unreadCount','unreadMention','unreadGap'])if(prior.data[f]===undefined&&row.data[f]!==undefined)prior.data[f]=row.data[f];prior.size=byteSize(prior.data)}
+         }else if(name==='chats'&&prior.data&&row.data){for(const f of ['archived','favorite','unreadTracking','unreadCursor','unreadCount','unreadMention','unreadReply','unreadGap'])if(prior.data[f]===undefined&&row.data[f]!==undefined)prior.data[f]=row.data[f];prior.size=byteSize(prior.data)}
          if(old)sources[name].push(row.key);
         }
        }
@@ -116,7 +116,7 @@
   const scope=scopeOf(input);if(!Array.isArray(chats)||chats.length>5000)throw Error('قائمة المحادثات غير صالحة');
   const whitelist=['jid','name','number','preview','fromMe','lastTs','count','archived','unreadCount','mentioned','membership'];
   const clean=chats.map(chat=>{if(!validId(String(chat?.jid||'')))throw Error('معرّف المحادثة غير صالح');let out={};for(const k of whitelist)if(chat[k]!==undefined)out[k]=chat[k];out=JSON.parse(JSON.stringify(out,stripSecrets));if(byteSize(out)>30000)throw Error('بيانات محادثة كبيرة جداً');return out});
-  const db=await scopedOpen(scope);return transaction(db,['chats'],'readwrite',(tx,done)=>{const st=tx.objectStore('chats');for(const data of clean){const key=JSON.stringify([scope.key,data.jid]),req=st.get(key);req.onsuccess=()=>{for(const field of ['archived','favorite','unreadTracking','unreadCursor','unreadCount','unreadMention','unreadGap'])if(req.result?.data?.[field]!==undefined)data[field]=req.result.data[field];const prior=req.result?.data;if(prior&&Number(prior.lastTs)>Number(data.lastTs||0)){for(const field of ['lastTs','preview','fromMe'])data[field]=prior[field]}if(!prior||JSON.stringify(prior)!==JSON.stringify(data))st.put({key,scope:scope.key,data,size:byteSize(data),updatedAt:Date.now()})}}done({written:clean.length})});
+  const db=await scopedOpen(scope);return transaction(db,['chats'],'readwrite',(tx,done)=>{const st=tx.objectStore('chats');for(const data of clean){const key=JSON.stringify([scope.key,data.jid]),req=st.get(key);req.onsuccess=()=>{for(const field of ['archived','favorite','unreadTracking','unreadCursor','unreadCount','unreadMention','unreadReply','unreadGap'])if(req.result?.data?.[field]!==undefined)data[field]=req.result.data[field];const prior=req.result?.data;if(prior&&Number(prior.lastTs)>Number(data.lastTs||0)){for(const field of ['lastTs','preview','fromMe'])data[field]=prior[field]}if(!prior||JSON.stringify(prior)!==JSON.stringify(data))st.put({key,scope:scope.key,data,size:byteSize(data),updatedAt:Date.now()})}}done({written:clean.length})});
  }
  async function listChats(input){const scope=scopeOf(input),db=await scopedOpen(scope);return new Promise((resolve,reject)=>{const tx=db.transaction('chats','readonly'),items=[];cursorAll(tx.objectStore('chats').index('scope'),scope.key,r=>items.push(r.data));tx.oncomplete=()=>resolve(items);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('تعذّر قراءة المحادثات'))});}
  // Counts are device-observed after the first baseline; an evicted server window
@@ -126,11 +126,11 @@
   for(const group of groups){if(!validId(String(group?.jid||''))||!Array.isArray(group.observed)||group.observed.length>1000||group.observed.some(m=>!validId(String(m?.id||''))))throw Error('سجل غير المقروء غير صالح')}
   const db=await scopedOpen(scope);return transaction(db,['chats'],'readwrite',(tx,done)=>{const st=tx.objectStore('chats'),result={updated:0};
    for(const group of groups){const key=JSON.stringify([scope.key,group.jid]),req=st.get(key);req.onsuccess=()=>{const record=req.result;if(!record)return;const data=record.data,before=JSON.stringify(record.data),list=group.observed,last=list[list.length-1]?.id||'';
-    if(!data.unreadTracking){data.unreadTracking=true;data.unreadCursor=last;data.unreadCount=0;data.unreadMention=false;data.unreadGap=false;}
-    else if(group.jid===openJid){data.unreadCursor=last||data.unreadCursor||'';data.unreadCount=0;data.unreadMention=false;data.unreadGap=false;}
+    if(!data.unreadTracking){data.unreadTracking=true;data.unreadCursor=last;data.unreadCount=0;data.unreadMention=false;data.unreadReply=false;data.unreadGap=false;}
+    else if(group.jid===openJid){data.unreadCursor=last||data.unreadCursor||'';data.unreadCount=0;data.unreadMention=false;data.unreadReply=false;data.unreadGap=false;}
     else{const index=data.unreadCursor?list.findIndex(m=>m.id===data.unreadCursor):-1;
       if(data.unreadCursor&&index<0){data.unreadGap=true;}
-      else{for(const m of list.slice(index+1)){if(!m.fromMe&&!m.silent){data.unreadCount=(Number(data.unreadCount)||0)+1;if(m.mentioned)data.unreadMention=true;}}}
+      else{for(const m of list.slice(index+1)){if(!m.fromMe&&!m.silent){data.unreadCount=(Number(data.unreadCount)||0)+1;if(m.mentioned)data.unreadMention=true;if(m.replied)data.unreadReply=true;}}}
       if(last)data.unreadCursor=last;
     }
     if(JSON.stringify(data)!==before){record.size=byteSize(data);record.updatedAt=Date.now();st.put(record);result.updated++}
@@ -139,7 +139,7 @@
  }
  async function markGroupRead(input,jid,latestId=''){
   const scope=scopeOf(input);jid=String(jid||'');latestId=String(latestId||'');if(!validId(jid)||(latestId&&!validId(latestId)))throw Error('معرّف المجموعة غير صالح');
-  const db=await scopedOpen(scope);return transaction(db,['chats'],'readwrite',(tx,done)=>{const st=tx.objectStore('chats'),key=JSON.stringify([scope.key,jid]),req=st.get(key);req.onsuccess=()=>{const record=req.result;if(!record)return;record.data.unreadTracking=true;record.data.unreadCount=0;record.data.unreadMention=false;record.data.unreadGap=false;if(latestId)record.data.unreadCursor=latestId;record.size=byteSize(record.data);record.updatedAt=Date.now();st.put(record)};done({marked:true})});
+  const db=await scopedOpen(scope);return transaction(db,['chats'],'readwrite',(tx,done)=>{const st=tx.objectStore('chats'),key=JSON.stringify([scope.key,jid]),req=st.get(key);req.onsuccess=()=>{const record=req.result;if(!record)return;record.data.unreadTracking=true;record.data.unreadCount=0;record.data.unreadMention=false;record.data.unreadReply=false;record.data.unreadGap=false;if(latestId)record.data.unreadCursor=latestId;record.size=byteSize(record.data);record.updatedAt=Date.now();st.put(record)};done({marked:true})});
  }
  // Version is committed only after changed rows and unread cursors are saved.
  const groupVersionKey=scope=>JSON.stringify([scope.key,'group-list-version']);
